@@ -36,6 +36,21 @@ public class HostCallAdapterTest {
         }
     }
 
+    /** 6.11.0 FormBody (hv00): same lists, different obfuscated names plus a static field. */
+    public static final class EncodedForm611 {
+        public static final Object e = "media-type";
+        public final List<String> c;
+        public final List<String> d;
+        EncodedForm611(List<String> names, List<String> values) {
+            this.c = names;
+            this.d = values;
+        }
+    }
+
+    public static final class SingleListBody {
+        public final List<String> e = Collections.singletonList("part");
+    }
+
     public static final class NamedForm {
         private final List<String> names;
         private final List<String> values;
@@ -105,6 +120,24 @@ public class HostCallAdapterTest {
         assertEquals("1", fields.get("type"));
         assertEquals("你好", fields.get("message"));
         assertEquals("https://api.bilibili.com/x/v2/reply/add", HostCallAdapter.urlOf(request));
+    }
+
+    @Test public void decodesFormListsRegardlessOfObfuscatedFieldNames() {
+        List<String> names = Arrays.asList("oid", "type", "message");
+        List<String> values = Arrays.asList("117161842580792", "1", "%E4%BD%A0%E5%A5%BD");
+        for (Object form : new Object[]{
+                new EncodedForm611(names, values), new EncodedForm611(values, names)}) {
+            Map<String, String> fields = HostCallAdapter.formFieldsOf(new ObfuscatedRequest(
+                    new HttpUrl("https://api.bilibili.com/x/v2/reply/add"), form));
+            assertEquals("117161842580792", fields.get("oid"));
+            assertEquals("1", fields.get("type"));
+            assertEquals("你好", fields.get("message"));
+        }
+    }
+
+    @Test public void nonFormBodyYieldsNoFields() {
+        assertEquals(Collections.emptyMap(), HostCallAdapter.formFieldsOf(
+                new ObfuscatedRequest(new HttpUrl("https://example"), new SingleListBody())));
     }
 
     @Test public void keepsLegacyNameValueFormApi() {

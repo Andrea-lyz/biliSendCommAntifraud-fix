@@ -86,22 +86,24 @@ public final class HostCallAdapter {
     public static Map<String, String> formFieldsOf(Object request) {
         Object body = requestBodyOf(request);
         if (body == null) return Collections.emptyMap();
+        Map<String, String> fromApi = namedFormApi(body);
+        if (!fromApi.isEmpty()) return fromApi;
         Map<String, String> fromLists = encodedFormLists(body);
-        if (fromLists != null) return fromLists;
-        return namedFormApi(body);
+        return fromLists != null ? fromLists : Collections.emptyMap();
     }
 
+    /**
+     * R8 strips FormBody's name()/value() and renames its two lists per host build
+     * (6.4.0: a/b, 6.11.0: c/d), so match them by type and tell names from values by content.
+     */
     static Map<String, String> encodedFormLists(Object body) {
-        if (!Reflect.hasField(body, "a") || !Reflect.hasField(body, "b")) {
+        List<List<?>> lists = Reflect.instanceLists(body);
+        if (lists.size() != 2) {
             return null;
         }
-        Object names = Reflect.getObjectField(body, "a");
-        Object values = Reflect.getObjectField(body, "b");
-        if (!(names instanceof List) || !(values instanceof List)) {
-            return null;
-        }
-        List<?> nameList = (List<?>) names;
-        List<?> valueList = (List<?>) values;
+        boolean swapped = !lists.get(0).contains("oid") && lists.get(1).contains("oid");
+        List<?> nameList = lists.get(swapped ? 1 : 0);
+        List<?> valueList = lists.get(swapped ? 0 : 1);
         int size = Math.min(nameList.size(), valueList.size());
         Map<String, String> map = new LinkedHashMap<>();
         for (int i = 0; i < size; i++) {

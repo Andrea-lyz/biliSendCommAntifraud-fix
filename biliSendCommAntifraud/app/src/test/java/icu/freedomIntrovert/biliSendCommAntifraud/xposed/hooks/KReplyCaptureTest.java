@@ -9,6 +9,36 @@ public class KReplyCaptureTest {
         public String getMessage() { return "hello"; }
     }
 
+    public static final class FakePicture {
+        public String getImgSrc() { return "https://i0.example/a.jpg"; }
+        public double getImgWidth() { return 10; }
+        public double getImgHeight() { return 20; }
+        public double getImgSize() { return 1.5; }
+    }
+
+    public static final class PictureReply {
+        public long getId() { return 99L; }
+        public PictureContent getContent() { return new PictureContent(); }
+    }
+
+    public static final class PictureContent {
+        public String getMessage() { return "pic"; }
+        public java.util.List<FakePicture> getPictures() {
+            return java.util.Collections.singletonList(new FakePicture());
+        }
+    }
+
+    public static final class PictureResp {
+        public PictureReply getReply() { return new PictureReply(); }
+    }
+
+    /** Shape of kntr.base.moss.api.KBusinessException: code is not part of the message. */
+    public static final class FakeBusinessException extends Exception {
+        private final int code;
+        FakeBusinessException(int code, String message) { super(message); this.code = code; }
+        public int getCode() { return code; }
+    }
+
     public static final class FakeReply {
         public long getId() { return 99L; }
         public long getOid() { return 11L; }
@@ -58,6 +88,21 @@ public class KReplyCaptureTest {
         assertEquals(9L, snap.parent);
         assertEquals("from-req", snap.text);
         assertFalse(snap.hasRpid());
+    }
+
+    @Test public void readsPicturesInModuleJsonShape() {
+        KReplyCapture.Snapshot snap = KReplyCapture.fromKAdd(new FakeReq(), new PictureResp());
+        com.alibaba.fastjson.JSONObject picture =
+                com.alibaba.fastjson.JSON.parseArray(snap.pictures).getJSONObject(0);
+        assertEquals("https://i0.example/a.jpg", picture.getString("img_src"));
+        assertEquals(10, picture.getIntValue("img_width"));
+        assertEquals(20, picture.getIntValue("img_height"));
+        assertNull(KReplyCapture.fromKAdd(new FakeReq(), new FakeResp()).pictures);
+    }
+
+    @Test public void detectsSensitiveCodeFromBusinessException() {
+        assertTrue(KReplyCapture.looksLikeSensitive(new FakeBusinessException(12016, "评论内容包含敏感信息")));
+        assertFalse(KReplyCapture.looksLikeSensitive(new FakeBusinessException(12015, "需要验证码")));
     }
 
     @Test public void detectsSensitiveBizCode() {

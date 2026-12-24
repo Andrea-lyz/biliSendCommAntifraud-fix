@@ -133,15 +133,8 @@ public abstract class PostCommentHook extends BaseHook {
             long ctime = Reflect.getLongField(reply, "mCtime");
             extras.putLong("ctime", ctime);
             if (HookConfig.useClientCookie()) {
-                ArrayList<String> cookies = new ArrayList<>();
-                Context cookieCtx = currentActivity != null ? currentActivity : hostContext;
-                for (String cookieDBFilePath : getCookieDBFilePaths()) {
-                    String cookie = cookieCtx == null ? null : getCookiesAsString(cookieCtx, cookieDBFilePath);
-                    if (cookie != null && cookie.contains("SESSDATA")) {
-                        cookies.add(cookie);
-                    }
-                }
-                extras.putStringArrayList("cookies", cookies);
+                extras.putStringArrayList("cookies", collectCookies(
+                        currentActivity != null ? currentActivity : hostContext, getCookieDBFilePaths()));
             }
             //extras.putString("cookie",getCookiesAsString("/data/data/tv.danmaku.bili/app_webview_tv.danmaku.bili/Default/Cookies"));
             XB.log("event=comment_captured rpid=" + extras.getLong("rpid")
@@ -195,7 +188,7 @@ public abstract class PostCommentHook extends BaseHook {
         return true;
     }
 
-    protected String tryGetSourceId(Activity activity, int type, long oid) {
+    protected static String tryGetSourceId(Activity activity, int type, long oid) {
         return switch (type) {
             case CommentArea.AREA_TYPE_VIDEO -> BiliVideoId.av2bv(oid);
             case CommentArea.AREA_TYPE_ARTICLE -> "cv" + oid;
@@ -274,11 +267,19 @@ public abstract class PostCommentHook extends BaseHook {
         return id;
     }
 
-    public String getCookiesAsString(Activity currentActivity, String dbPath) {
-        return getCookiesAsString((Context) currentActivity, dbPath);
+    static ArrayList<String> collectCookies(Context context, String[] dbPaths) {
+        ArrayList<String> cookies = new ArrayList<>();
+        if (context == null) return cookies;
+        for (String dbPath : dbPaths) {
+            String cookie = getCookiesAsString(context, dbPath);
+            if (cookie != null && cookie.contains("SESSDATA")) {
+                cookies.add(cookie);
+            }
+        }
+        return cookies;
     }
 
-    public String getCookiesAsString(Context currentActivity, String dbPath) {
+    public static String getCookiesAsString(Context currentActivity, String dbPath) {
         SQLiteDatabase db = null;
         Map<String, String> cookieMap = new HashMap<>();
         try {
