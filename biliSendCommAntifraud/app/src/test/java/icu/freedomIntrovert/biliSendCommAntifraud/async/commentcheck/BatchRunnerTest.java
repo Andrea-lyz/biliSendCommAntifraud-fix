@@ -1,0 +1,118 @@
+package icu.freedomIntrovert.biliSendCommAntifraud.async.commentcheck;
+
+import org.junit.Test;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+import icu.freedomIntrovert.biliSendCommAntifraud.async.BiliBiliApiException;
+import icu.freedomIntrovert.biliSendCommAntifraud.okretro.ResponseNullException;
+import okhttp3.MediaType;
+import okhttp3.ResponseBody;
+import retrofit2.Response;
+
+import static org.junit.Assert.*;
+
+public class BatchRunnerTest {
+    private long now;
+    private long cancelAt = Long.MAX_VALUE;
+    /** "index@second" of every request */
+    private final List<String> calls = new ArrayList<>();
+    private final List<Integer> done = new ArrayList<>();
+    private final List<String> events = new ArrayList<>();
+
+    /** The server blocks requests for item {@code blockedIndex} until {@code blockedUntilMs}. */
+    private void run(int count, long intervalMs, int blockedIndex, long blockedUntilMs, Exception error) throws Throwable {
+        BatchRunner.run(count, intervalMs, index -> {
+            calls.add(index + "@" + now / 1000);
+            if (index == blockedIndex && now < blockedUntilMs) throw error;
+            done.add(index);
+        }, ms -> {
+            if (now + ms >= cancelAt) {
+                now = cancelAt;
+                return false;
+            }
+            now += ms;
+            return true;
+        }, new BatchRunner.Listener() {
+            @Override public void onPause(int index, int remainingSeconds) {
+                if (remainingSeconds % 60 == 0) events.add("pause " + index + " " + remainingSeconds);
+            }
+
+            @Override public void onResume(int index) {
+                events.add("resume " + index);
+            }
+        });
+    }
+
+    private static BiliBiliApiException api(int code) {
+        return new BiliBiliApiException(code, String.valueOf(code), null);
+    }
+
+    @Test public void checksEveryCommentWithTheInterval() throws Throwable {
+        run(4, 3_000, -1, 0, null);
+        assertEquals(Arrays.asList("0@0", "1@3", "2@6", "3@9"), calls);
+        assertTrue(events.isEmpty());
+    }
+
+    /** What happened on 2026-12-24: no interval, -352 on the 22nd comment, and the rest was lost. */
+    @Test public void blockedCommentIsRetriedAndTheRestContinues() throws Throwable {
+        run(30, 0, 21, 30_000, api(-352));
+        List<Integer> all = new ArrayList<>();
+        for (int i = 0; i < 30; i++) all.add(i);
+        assertEquals("each comment exactly once, in order", all, done);
+        assertEquals("21@0", calls.get(21));
+        assertEquals("retried after one minute", "21@60", calls.get(22));
+        assertEquals("slower afterwards", "22@63", calls.get(23));
+        assertEquals(Arrays.asList("pause 21 60", "resume 21"), events);
+    }
+
+    @Test public void pausesGetLongerWhileStillBlocked() throws Throwable {
+        run(3, 3_000, 1, 200_000, api(-352));
+        assertEquals(Arrays.asList("0@0", "1@3", "1@63", "1@183", "1@483", "2@486"), calls);
+        assertEquals(Arrays.asList(0, 1, 2), done);
+    }
+
+    @Test public void givesUpWhenNeverUnblocked() throws Throwable {
+        BiliBiliApiException blocked = api(-352);
+        IOException e = assertThrows(IOException.class, () -> run(9, 3_000, 5, Long.MAX_VALUE, blocked));
+        assertTrue(e.getMessage(), e.getMessage().contains("前5条已检查并保存"));
+        assertSame(blocked, e.getCause());
+        assertEquals(Arrays.asList(0, 1, 2, 3, 4), done);
+        assertEquals(5 + 1 + BatchRunner.PAUSES_MS.length, calls.size());
+    }
+
+    @Test public void cancellingDuringAPauseSendsNothingMore() throws Throwable {
+        cancelAt = 20_000;
+        run(5, 3_000, 2, Long.MAX_VALUE, api(-352));
+        assertEquals(Arrays.asList("0@0", "1@3", "2@6"), calls);
+        assertFalse(events.contains("resume 2"));
+    }
+
+    @Test public void cancellingBetweenCommentsStops() throws Throwable {
+        cancelAt = 4_000;
+        run(5, 3_000, -1, 0, null);
+        assertEquals(Arrays.asList(0, 1), done);
+    }
+
+    @Test public void otherErrorsAreReportedAtOnce() {
+        BiliBiliApiException other = api(-404);
+        assertSame(other, assertThrows(BiliBiliApiException.class, () -> run(3, 3_000, 1, Long.MAX_VALUE, other)));
+        assertEquals(2, calls.size());
+    }
+
+    @Test public void recognisesBlockedRequests() {
+        assertTrue(BatchRunner.isRiskControl(api(-352)));
+        assertTrue(BatchRunner.isRiskControl(api(-412)));
+        assertTrue(BatchRunner.isRiskControl(http(412)));
+        assertFalse(BatchRunner.isRiskControl(http(500)));
+        assertFalse(BatchRunner.isRiskControl(api(12006)));
+        assertFalse(BatchRunner.isRiskControl(new IOException("offline")));
+    }
+
+    private static ResponseNullException http(int status) {
+        return new ResponseNullException(Response.error(status, ResponseBody.create(MediaType.parse("text/plain"), "")));
+    }
+}

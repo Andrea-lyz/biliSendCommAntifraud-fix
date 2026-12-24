@@ -38,7 +38,7 @@
             android:layout_marginLeft="25dp"
             android:textColor="@color/dark_font"
             android:textSize="15sp"
-            android:text="评论检查间隔时间（ms）"/>
+            android:text="评论检查间隔时间（ms），太短会被B站风控拦截"/>
         <EditText
             android:id="@+id/edit_batch_check_interval"
             android:layout_width="match_parent"

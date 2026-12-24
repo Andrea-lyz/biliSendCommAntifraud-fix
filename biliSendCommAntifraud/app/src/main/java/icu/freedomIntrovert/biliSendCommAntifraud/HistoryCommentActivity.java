@@ -472,7 +472,21 @@ public class HistoryCommentActivity extends AppCompatActivity {
             @Override
             public void onStartCheck(HistoryComment checkingComment, int index) {
                 adapter.setCheckingComment(checkingComment);
-                dialog.setTitle(String.format("检查中[%s/%s]……", adapter.getItemCount(), pendingCheckComments.size()));
+                showProgress(index);
+            }
+
+            private void showProgress(int index) {
+                dialog.setTitle(String.format("检查中[%s/%s]……", index + 1, pendingCheckComments.size()));
+            }
+
+            @Override
+            public void onRiskControlPause(int index, int remainingSeconds) {
+                dialog.setTitle(String.format("被B站风控拦截，%s秒后从第%s条继续", remainingSeconds, index + 1));
+            }
+
+            @Override
+            public void onRiskControlResume(int index) {
+                showProgress(index);
             }
 
             @Override

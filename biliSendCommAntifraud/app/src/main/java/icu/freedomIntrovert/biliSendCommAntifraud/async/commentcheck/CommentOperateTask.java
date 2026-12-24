@@ -81,7 +81,7 @@ public  abstract class CommentOperateTask<T extends BaseEventHandler> extends Ba
      *
      * @param account 历史记录里没有发布者UID时使用的账号
      */
-    protected OriginalCommentState recheckOriginalComment(Comment comment, Account account) throws IOException {
+    protected OriginalCommentState recheckOriginalComment(Comment comment, Account account) throws IOException, BiliBiliApiException {
         HistoryComment original = comment instanceof HistoryComment
                 ? (HistoryComment) comment : statisticsDB.getHistoryComment(comment.rpid);
         //必须用发布者自己的账号，其他账号看不到被ShadowBan的评论，会误认为已被删除
@@ -93,6 +93,10 @@ public  abstract class CommentOperateTask<T extends BaseEventHandler> extends Ba
                         ? commentManipulator.recheckRootCommentStateByFast(original, author)
                         : commentManipulator.recheckReplyCommentState(original, author);
             } catch (BiliBiliApiException | CommentManipulator.RootCommentDeadException e) {
+                if (e instanceof BiliBiliApiException && BatchRunner.isRiskControl(e)) {
+                    //只是请求被拦截，不能当作无法复查而继续发测试评论
+                    throw (BiliBiliApiException) e;
+                }
                 Log.w("BiliAntifraud", "event=original_recheck_failed rpid=" + comment.rpid, e);
             }
         }
