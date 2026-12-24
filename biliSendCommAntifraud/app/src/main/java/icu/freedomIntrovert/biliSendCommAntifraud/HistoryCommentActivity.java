@@ -481,7 +481,8 @@ public class HistoryCommentActivity extends AppCompatActivity {
 
             @Override
             public void onRiskControlPause(int index, int remainingSeconds) {
-                dialog.setTitle(String.format("被B站风控拦截，%s秒后从第%s条继续", remainingSeconds, index + 1));
+                dialog.setTitle(String.format(Locale.getDefault(), "被B站风控拦截，%d:%02d后从第%d条继续",
+                        remainingSeconds / 60, remainingSeconds % 60, index + 1));
             }
 
             @Override

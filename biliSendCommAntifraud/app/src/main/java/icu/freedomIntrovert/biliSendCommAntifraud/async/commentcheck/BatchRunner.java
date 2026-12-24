@@ -11,8 +11,8 @@ import icu.freedomIntrovert.biliSendCommAntifraud.okretro.ResponseNullException;
  * 逐条执行批量任务，每条之间间隔一段时间。被B站风控拦截时暂停，然后从中断的那条继续，而不是整批中止。
  */
 final class BatchRunner {
-    /** 同一条连续被拦截时，每次暂停的时长。用完仍被拦截则放弃 */
-    static final long[] PAUSES_MS = {60_000, 120_000, 300_000, 600_000};
+    /** 同一条连续被拦截时，每次暂停的时长。用完仍被拦截则放弃。实测3分钟后仍被拦截，5分钟内解除 */
+    static final long[] PAUSES_MS = {300_000, 300_000, 600_000};
     private static final long TICK_MS = 1_000;
 
     interface Item {

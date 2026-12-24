@@ -52,9 +52,13 @@ public class CommentManipulator {
     //private String deputyCookie;
 
     private CommentManipulator() {
-        this.httpClient = OkHttpUtil.getHttpClient();
+        this(OkHttpUtil.getHttpClient(), ServiceGenerator.createService(BiliApiService.class));
+    }
+
+    CommentManipulator(OkHttpClient httpClient, BiliApiService biliApiService) {
+        this.httpClient = httpClient;
         httpClientNoRedirects = new OkHttpClient.Builder().followRedirects(false).build();
-        this.biliApiService = ServiceGenerator.createService(BiliApiService.class);
+        this.biliApiService = biliApiService;
     }
 
 
@@ -539,6 +543,9 @@ public class CommentManipulator {
 
     /**
      * 快速检测根评论（根评论）状态
+     * <p>
+     * 不带cookie的请求连续约20次就会被风控拦截（-352），与间隔无关，所以先用带buvid3的评论列表定位，
+     * 找不到时才用它来区分审核中与ShadowBan
      *
      * @param historyComment
      * @param account
@@ -553,21 +560,20 @@ public class CommentManipulator {
         GeneralResponse<CommentReplyPage> grH = getCommentReplyHasAccount(commentArea, rpid, 1, account);
         if (grH.isSuccess()) {
             BiliComment rootComment = grH.data.root;
+            BiliComment foundComment = findCommentUsingSeekRpid(historyComment, account, false);
+            if (foundComment != null) {
+                if (rootComment.invisible) {
+                    //评论invisible
+                    return updateHistoryComment(foundComment, HistoryComment.STATE_INVISIBLE, historyComment);
+                } else {
+                    //评论正常
+                    return updateHistoryComment(foundComment, HistoryComment.STATE_NORMAL, historyComment);
+                }
+            }
             GeneralResponse<CommentReplyPage> grN = getCommentReplyNoAccount(commentArea, rpid, 1);
             if (grN.isSuccess()) {
-                BiliComment foundComment = findCommentUsingSeekRpid(historyComment, account, false);
-                if (foundComment == null) {
-                    //评论疑似审核中
-                    return updateHistoryComment(null, HistoryComment.STATE_UNDER_REVIEW, historyComment);
-                } else {
-                    if (rootComment.invisible) {
-                        //评论invisible
-                        return updateHistoryComment(foundComment, HistoryComment.STATE_INVISIBLE, historyComment);
-                    } else {
-                        //评论正常
-                        return updateHistoryComment(foundComment, HistoryComment.STATE_NORMAL, historyComment);
-                    }
-                }
+                //评论疑似审核中
+                return updateHistoryComment(null, HistoryComment.STATE_UNDER_REVIEW, historyComment);
             } else if (GeneralResponse.isCommentUnavailable(grN.code)) {
                 return updateHistoryComment(rootComment, hiddenState(rootComment, historyComment), historyComment);
             } else {
@@ -584,28 +590,37 @@ public class CommentManipulator {
     }
 
     public HistoryComment recheckReplyCommentState(HistoryComment historyComment, Account account) throws BiliBiliApiException, IOException, RootCommentDeadException {
+        //不登录seek_rpid查找评论，找到了就不需要再检查根评论，以减少不带cookie的请求
+        BiliComment foundReply = null;
+        BiliBiliApiException seekError = null;
+        try {
+            foundReply = findCommentFromCommentReplyArea(historyComment, account, false);
+        } catch (BiliBiliApiException e) {
+            //可能是根评论失效或评论区关闭，由下面检查根评论来确定
+            seekError = e;
+        }
+        if (foundReply != null) {
+            if (foundReply.invisible) {
+                //回复评论invisible
+                return updateHistoryComment(foundReply, HistoryComment.STATE_INVISIBLE, historyComment);
+            } else {
+                //回复评论正常
+                return updateHistoryComment(foundReply, HistoryComment.STATE_NORMAL, historyComment);
+            }
+        }
         GeneralResponse<CommentReplyPage> gr = getCommentReplyNoAccount(historyComment.commentArea, historyComment.root, 1);
         if (gr.isSuccess()) {
-            //不登录seek_rpid查找评论
-            BiliComment foundReply = findCommentFromCommentReplyArea(historyComment, account, false);
-            if (foundReply != null) {
-                if (foundReply.invisible) {
-                    //回复评论invisible
-                    return updateHistoryComment(foundReply, HistoryComment.STATE_INVISIBLE, historyComment);
-                } else {
-                    //回复评论正常
-                    return updateHistoryComment(foundReply, HistoryComment.STATE_NORMAL, historyComment);
-                }
+            if (seekError != null) {
+                throw seekError;
+            }
+            //登录seek_rpid查找评论
+            BiliComment foundReplyHasAcc = findCommentFromCommentReplyArea(historyComment, account, true);
+            if (foundReplyHasAcc != null) {
+                //回复评论ShadowBan，或者刚发布还没公开
+                return updateHistoryComment(foundReplyHasAcc, hiddenState(foundReplyHasAcc, historyComment), historyComment);
             } else {
-                //登录seek_rpid查找评论
-                BiliComment foundReplyHasAcc = findCommentFromCommentReplyArea(historyComment, account, true);
-                if (foundReplyHasAcc != null) {
-                    //回复评论ShadowBan，或者刚发布还没公开
-                    return updateHistoryComment(foundReplyHasAcc, hiddenState(foundReplyHasAcc, historyComment), historyComment);
-                } else {
-                    //回复评论被删除
-                    return updateHistoryComment(null, HistoryComment.STATE_DELETED, historyComment);
-                }
+                //回复评论被删除
+                return updateHistoryComment(null, HistoryComment.STATE_DELETED, historyComment);
             }
         } else if (GeneralResponse.isCommentUnavailable(gr.code)) {//根评论挂了
             throw new RootCommentDeadException(historyComment.root, gr);

@@ -64,14 +64,15 @@ public class BatchRunnerTest {
         for (int i = 0; i < 30; i++) all.add(i);
         assertEquals("each comment exactly once, in order", all, done);
         assertEquals("21@0", calls.get(21));
-        assertEquals("retried after one minute", "21@60", calls.get(22));
-        assertEquals("slower afterwards", "22@63", calls.get(23));
-        assertEquals(Arrays.asList("pause 21 60", "resume 21"), events);
+        assertEquals("retried after five minutes", "21@300", calls.get(22));
+        assertEquals("slower afterwards", "22@303", calls.get(23));
+        assertEquals(Arrays.asList("pause 21 300", "pause 21 240", "pause 21 180", "pause 21 120",
+                "pause 21 60", "resume 21"), events);
     }
 
     @Test public void pausesGetLongerWhileStillBlocked() throws Throwable {
-        run(3, 3_000, 1, 200_000, api(-352));
-        assertEquals(Arrays.asList("0@0", "1@3", "1@63", "1@183", "1@483", "2@486"), calls);
+        run(3, 3_000, 1, 700_000, api(-352));
+        assertEquals(Arrays.asList("0@0", "1@3", "1@303", "1@603", "1@1203", "2@1206"), calls);
         assertEquals(Arrays.asList(0, 1, 2), done);
     }
 
