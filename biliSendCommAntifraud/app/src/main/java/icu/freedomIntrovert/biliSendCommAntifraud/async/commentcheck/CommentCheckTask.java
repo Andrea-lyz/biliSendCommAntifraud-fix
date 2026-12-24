@@ -2,6 +2,7 @@ package icu.freedomIntrovert.biliSendCommAntifraud.async.commentcheck;
 
 import android.app.Activity;
 import android.content.Context;
+import android.util.Log;
 import android.widget.Toast;
 
 import java.util.ArrayList;
@@ -100,16 +101,8 @@ public class CommentCheckTask extends CommentOperateTask<CommentCheckTask.EventH
                 totalWaitTime = commWaitTime;
                 handler.onStartWait(totalWaitTime);
             }
-            for (long waitTime = 0; waitTime < totalWaitTime; waitTime += 10) {
-                try {
-                    Thread.sleep(10);
-                    remainingWaitTime = totalWaitTime - waitTime;
-                    handler.onWaitProgress(remainingWaitTime, waitTime);
-                } catch (InterruptedException ignored) {
-                }
-                if (!check) {
-                    return;
-                }
+            if (!waitFor(totalWaitTime, handler)) {
+                return;
             }
         }
 
@@ -124,17 +117,60 @@ public class CommentCheckTask extends CommentOperateTask<CommentCheckTask.EventH
 
         handler.onStartCheck();
 
-        result(check(account, commentArea, handler), handler);
+        HistoryComment checkedComment = check(account, commentArea, handler);
+        if (checkedComment == null) {
+            //复核等待期间转为后台等待了，保留待检查评论
+            return;
+        }
+        result(checkedComment, handler);
 
         //删除待检查评论（如果存在）
         statisticsDB.deletePendingCheckComment(comment.rpid);
     }
 
+    /**
+     * @return false为等待期间被取消
+     */
+    private boolean waitFor(long totalWaitTime, EventHandler handler) {
+        for (long waitTime = 0; waitTime < totalWaitTime; waitTime += 10) {
+            try {
+                Thread.sleep(10);
+                remainingWaitTime = totalWaitTime - waitTime;
+                handler.onWaitProgress(remainingWaitTime, waitTime);
+            } catch (InterruptedException ignored) {
+            }
+            if (!check) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * @return 检查结果，为null则是复核等待期间被取消
+     */
     private HistoryComment check(Account account, CommentArea commentArea, EventHandler handler) throws Throwable {
         HistoryComment historyComment = new HistoryComment(comment);
         historyComment.lastCheckDate = new Date();
         //查找无账号下的评论列表或评论回复列表
         BiliComment biliComment = commentManipulator.findComment(comment, account);
+        //刚发布的评论找不到时先复核几次，仍找不到则交给RecheckPolicy按发布时长定状态
+        int rechecks = 0;
+        while (biliComment == null) {
+            long delay = RecheckPolicy.nextDelayMs(rechecks, comment.ageMs());
+            if (delay < 0) {
+                break;
+            }
+            rechecks++;
+            handler.onStartWaitRecheck(rechecks, RecheckPolicy.maxRechecks(), delay);
+            if (!waitFor(delay, handler)) {
+                return null;
+            }
+            handler.onStartCheck();
+            biliComment = commentManipulator.seekComment(comment, account);
+        }
+        Log.i("BiliAntifraud", "event=anonymous_lookup rpid=" + comment.rpid + " root=" + comment.root
+                + " found=" + (biliComment != null) + " rechecks=" + rechecks);
         if (biliComment != null) {
             //判断是否被标记为invisible，使其在前端不可见
             if (biliComment.invisible) {
@@ -153,6 +189,7 @@ public class CommentCheckTask extends CommentOperateTask<CommentCheckTask.EventH
             if (response.isSuccess()) {
                 //评论shadowBan或者疑似审核中
                 GeneralResponse<CommentReplyPage> noACResp = commentManipulator.getCommentReplyNoAccount(commentArea, comment.rpid, 0);
+                Log.i("BiliAntifraud", "event=anonymous_reply_page rpid=" + comment.rpid + " code=" + noACResp.code);
                 if (noACResp.isSuccess()) {
                     //找不到评论，有账号能获取评论列表，无账号也可以获取评论列表，这种情况大半申诉说无可申诉，除非你是UP发评论被shadowBan
                     //也可能invisible，因为换了main api，这个前后端夹击
@@ -167,8 +204,9 @@ public class CommentCheckTask extends CommentOperateTask<CommentCheckTask.EventH
                         return historyComment;
                     }
                 } else if (GeneralResponse.isCommentUnavailable(noACResp.code)) {
-                    //评论shadowBan
-                    historyComment.setFirstStateAndCurrentState(HistoryComment.STATE_SHADOW_BAN);
+                    //评论shadowBan，或者刚发布还没公开
+                    historyComment.setFirstStateAndCurrentState(RecheckPolicy.hiddenState(
+                            response.data == null ? null : response.data.root, comment.ageMs(), false));
                     return historyComment;
                 } else {
                     throw new BiliBiliApiException(noACResp, "无法获取评论回复页（无账号）");
@@ -184,7 +222,7 @@ public class CommentCheckTask extends CommentOperateTask<CommentCheckTask.EventH
             //有账号**定位**查找回复评论
             BiliComment foundReply = commentManipulator.findCommentFromCommentReplyArea(comment, account, true);
             if (foundReply != null) {
-                historyComment.setFirstStateAndCurrentState(HistoryComment.STATE_SHADOW_BAN);
+                historyComment.setFirstStateAndCurrentState(RecheckPolicy.hiddenState(foundReply, comment.ageMs(), false));
             } else {
                 historyComment.setFirstStateAndCurrentState(HistoryComment.STATE_DELETED);
             }
@@ -223,6 +261,8 @@ public class CommentCheckTask extends CommentOperateTask<CommentCheckTask.EventH
         void onStartWait(long totalMs);
 
         void onStartWaitHasPicture(long totalCommWaitMs, long totalPicWaitMs, long totalMs);
+
+        void onStartWaitRecheck(int times, int maxTimes, long totalMs);
 
         void onWaitProgress(long remainingMs, long currentMs);
 

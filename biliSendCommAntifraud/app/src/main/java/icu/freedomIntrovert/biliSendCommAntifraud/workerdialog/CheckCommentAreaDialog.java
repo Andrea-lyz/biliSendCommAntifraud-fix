@@ -2,6 +2,8 @@ package icu.freedomIntrovert.biliSendCommAntifraud.workerdialog;
 
 import android.app.AlertDialog;
 import android.content.Context;
+import android.content.DialogInterface;
+import android.widget.Button;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -12,6 +14,8 @@ import icu.freedomIntrovert.biliSendCommAntifraud.account.Account;
 import icu.freedomIntrovert.biliSendCommAntifraud.account.AccountManger;
 import icu.freedomIntrovert.biliSendCommAntifraud.async.commentcheck.AreaMartialLawCheckTask;
 import icu.freedomIntrovert.biliSendCommAntifraud.async.commentcheck.BannedOnlyInThisAreaCheckTask;
+import icu.freedomIntrovert.biliSendCommAntifraud.async.commentcheck.CommentOperateTask;
+import icu.freedomIntrovert.biliSendCommAntifraud.async.commentcheck.RecheckPolicy;
 import icu.freedomIntrovert.biliSendCommAntifraud.comment.bean.Comment;
 import icu.freedomIntrovert.biliSendCommAntifraud.comment.bean.CommentArea;
 import icu.freedomIntrovert.biliSendCommAntifraud.view.ProgressBarDialog;
@@ -38,7 +42,7 @@ public class CheckCommentAreaDialog {
             }
         }
         new AlertDialog.Builder(context)
-                .setTitle("请选择检查评论区的账号")
+                .setTitle("戒严检查：选择发送测试评论的账号")
                 .setSingleChoiceItems(accountDescriptions, selected.get(),
                         (dialog, which) -> selected.set(which))
                 .setPositiveButton(R.string.ok, (dialog, which) ->
@@ -49,12 +53,13 @@ public class CheckCommentAreaDialog {
 
     private void checkML(Comment comment, Account account){
         ProgressBarDialog dialog = new ProgressBarDialog.Builder(context)
-                .setTitle("检查评论是否戒严区中")
+                .setTitle("戒严检查")
                 .setMessage("等待检查")
                 .setIndeterminate(true)
                 .setCancelable(false)
+                .setNegativeButton("停止等待", null)
                 .show();
-        new AreaMartialLawCheckTask(context, account, comment, new AreaMartialLawCheckTask.EventHandler() {
+        AreaMartialLawCheckTask task = new AreaMartialLawCheckTask(context, account, comment, new AreaMartialLawCheckTask.EventHandler() {
             @Override
             public void onTestCommentSent(String testComment, int maxProgress) {
                 dialog.setMessage(String.format("已发送测试评论『%s』到当前评论区，等待%sms后检查",testComment,maxProgress));
@@ -73,8 +78,27 @@ public class CheckCommentAreaDialog {
             }
 
             @Override
+            public void onWaitPublish(int waitedSeconds, int maxSeconds) {
+                dialog.setMessage(waitPublishMessage(waitedSeconds, maxSeconds));
+                dialog.setIndeterminate(false);
+                dialog.setMax(maxSeconds);
+                dialog.setProgress(waitedSeconds);
+            }
+
+            @Override
+            public void onUndetermined(boolean stoppedByUser) {
+                dialog.dismiss();
+                DialogUtil.dialogMessage(context, "评论区检查结果", undeterminedMessage(stoppedByUser));
+            }
+
+            @Override
             public void onAreaOk() {
                 dialog.dismiss();
+                if (!RecheckPolicy.isKnownHidden(comment)) {
+                    //评论本身正常或还没公开，没有必要检查是否仅在此评论区被ban
+                    DialogUtil.dialogMessage(context, "评论区检查结果", "评论区没有戒严");
+                    return;
+                }
                 new AlertDialog.Builder(context)
                         .setTitle("评论区检查结果")
                         .setMessage("评论区没有戒严，是否继续检查该评论是否仅在此评论区被ban？")
@@ -96,7 +120,26 @@ public class CheckCommentAreaDialog {
                 dialog.dismiss();
                 DialogUtil.dialogError(context,th);
             }
-        }).execute();
+        });
+        onClickStop(dialog.getButton(DialogInterface.BUTTON_NEGATIVE), task);
+        task.execute();
+    }
+
+    private static String undeterminedMessage(boolean stoppedByUser) {
+        return stoppedByUser ? "已停止检查，没有得出结论（测试评论已删除）"
+                : "测试评论一直没有公开，暂时无法判断（测试评论已删除）。" +
+                "可能只是审核较慢，也可能是这个评论区要审核后才显示评论，请稍后再试";
+    }
+
+    private static String waitPublishMessage(int waitedSeconds, int maxSeconds) {
+        return String.format("测试评论还未公开，继续等待……\n已等待%s秒，最多%s秒。B站现在通常要几分钟才公开新评论", waitedSeconds, maxSeconds);
+    }
+
+    private static void onClickStop(Button button, CommentOperateTask<?> task) {
+        button.setOnClickListener(v -> {
+            button.setEnabled(false);
+            task.requestStop();
+        });
     }
 
     private void checkBannedOnlyInThisArea(Comment comment, Account account){
@@ -104,8 +147,9 @@ public class CheckCommentAreaDialog {
                 .setTitle("检测评论是否仅在该评论区被ban")
                 .setMessage("等待检查中……")
                 .setCancelable(false)
+                .setNegativeButton("停止等待", null)
                 .show();
-        new BannedOnlyInThisAreaCheckTask(context, comment, account, new BannedOnlyInThisAreaCheckTask.EventHandler() {
+        BannedOnlyInThisAreaCheckTask task = new BannedOnlyInThisAreaCheckTask(context, comment, account, new BannedOnlyInThisAreaCheckTask.EventHandler() {
             @Override
             public void onAccountCommentAreaNotSet(Account account) {
                 dialog.dismiss();
@@ -120,6 +164,16 @@ public class CheckCommentAreaDialog {
             @Override
             public void onStartCheck() {
                 dialog.setMessage("检查中……");
+            }
+
+            @Override
+            public void onWaitPublish(int waitedSeconds, int maxSeconds) {
+                dialog.setMessage(waitPublishMessage(waitedSeconds, maxSeconds));
+            }
+
+            @Override
+            public void onUndetermined(boolean stoppedByUser) {
+                showResult(undeterminedMessage(stoppedByUser));
             }
 
             @Override
@@ -146,6 +200,8 @@ public class CheckCommentAreaDialog {
                         .setPositiveButton(R.string.ok, null)
                         .show();
             }
-        }).execute();
+        });
+        onClickStop(dialog.getButton(DialogInterface.BUTTON_NEGATIVE), task);
+        task.execute();
     }
 }

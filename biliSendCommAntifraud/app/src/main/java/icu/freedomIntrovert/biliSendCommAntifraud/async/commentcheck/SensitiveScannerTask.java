@@ -4,7 +4,6 @@ import android.content.Context;
 import android.util.Log;
 
 import java.io.IOException;
-import java.util.Arrays;
 
 import icu.freedomIntrovert.biliSendCommAntifraud.account.Account;
 import icu.freedomIntrovert.biliSendCommAntifraud.async.BiliBiliApiException;
@@ -94,14 +93,33 @@ public class SensitiveScannerTask extends CommentOperateTask<SensitiveScannerTas
             needFullTextCheck = true;
         }
 
+        try {
+            scan(handler, account, commentText, waitTime, needFullTextCheck);
+        } catch (Throwable e) {
+            //中途出错也要删除转发的动态，避免残留在小号上
+            try {
+                deleteForwardedDynamicIfNeed(handler, commentArea.sourceId);
+            } catch (Exception deleteError) {
+                e.addSuppressed(deleteError);
+            }
+            throw e;
+        }
+    }
+
+    private void scan(EventHandler handler, Account account, String commentText, long waitTime,
+                      boolean needFullTextCheck) throws Throwable {
         //发送完整全文，如果全文正常则说明之前的评论区有问题
         if (needFullTextCheck) {
             handler.onCheckingCommentFullText(waitTime);
             BiliComment fulltextComment = commentManipulator.sendComment(commentText, 0, 0, commentArea, account).reply;
             sleepAndSendProgress(waitTime, handler);
-            BiliComment foundComment = commentManipulator.findComment(fulltextComment,account);
+            TestCommentJudge.Verdict verdict = judgeTestComment(commentArea, fulltextComment.rpid, account, handler::onWaitPublish);
             commentManipulator.deleteComment(commentArea, fulltextComment.rpid, account);
-            if (foundComment != null) {
+            if (verdict == TestCommentJudge.Verdict.UNDETERMINED) {
+                abortScan(handler);
+                return;
+            }
+            if (verdict == TestCommentJudge.Verdict.VISIBLE) {
                 //评论全文正常
                 deleteForwardedDynamicIfNeed(handler, commentArea.sourceId);
                 handler.onCommentFullTextIsNormal(commentArea);
@@ -113,41 +131,38 @@ public class SensitiveScannerTask extends CommentOperateTask<SensitiveScannerTas
         int currProg = 1;
         Log.i("comment.length", String.valueOf(commentText.length()));
         Log.i("max:", String.valueOf(max));
-        String passText = "";
-        String[] split = splitFromTheMiddle(commentText);
-        SensitiveScanResult result = new SensitiveScanResult();
-        while (split != null) {
-            System.out.println(Arrays.toString(split));
-            String[] finalSplit = split;
-            int normalPosition = passText.length();
-            int splitLeftPosition = passText.length() + finalSplit[0].length();
-            int splitRightPosition = passText.length() + finalSplit[0].length() + finalSplit[1].length();
-
-            handler.onSendNextCommentAndWait(normalPosition, splitLeftPosition, splitRightPosition, waitTime);
-            CommentAddResult commentAddResult = commentManipulator.sendComment(passText + split[0], 0, 0,commentArea, account);
+        SensitiveTextSearch search = new SensitiveTextSearch(commentText);
+        while (search.hasNext()) {
+            if (isStopRequested()) {
+                abortScan(handler);
+                return;
+            }
+            handler.onSendNextCommentAndWait(search.normalEnd(), search.middle(), search.unusualEnd(), waitTime);
+            CommentAddResult commentAddResult = commentManipulator.sendComment(search.textToSend(), 0, 0,commentArea, account);
             sleepAndSendProgress(waitTime, handler);
             handler.onCheckingComment(currProg, max);
-            if (commentManipulator.findComment(commentAddResult.reply,account) != null) {
-                result.normalPosition = passText.length() + finalSplit[0].length();
-                result.unusualPosition = passText.length() + finalSplit[0].length() + finalSplit[1].length();
-                passText += split[0];
-                split = splitFromTheMiddle(split[1]);
-            } else {
-                result.normalPosition = passText.length();
-                result.unusualPosition = passText.length() + finalSplit[0].length();
-                split = splitFromTheMiddle(split[0]);
-            }
-            handler.onCheckResult(result);
+            TestCommentJudge.Verdict verdict = judgeTestComment(commentArea, commentAddResult.rpid, account, handler::onWaitPublish);
             commentManipulator.deleteComment(commentArea, commentAddResult.rpid, account);
-            System.out.println(passText);
+            if (verdict == TestCommentJudge.Verdict.UNDETERMINED) {
+                abortScan(handler);
+                return;
+            }
+            search.onChecked(verdict == TestCommentJudge.Verdict.VISIBLE);
+            handler.onCheckResult(search.result());
             sleep(1000);
             currProg++;
         }
-        statisticsDB.addSensitiveScanResultToHistoryComment(comment.rpid, result);
+        statisticsDB.addSensitiveScanResultToHistoryComment(comment.rpid, search.result());
         if (forwardDynamicAccount != null){
             deleteForwardedDynamicIfNeed(handler, commentArea.sourceId);
         }
         handler.onScanComplete();
+    }
+
+    /** 结果不明确时继续二分只会得到错误的位置，直接中止且不保存结果 */
+    private void abortScan(EventHandler handler) throws BiliBiliApiException, IOException {
+        deleteForwardedDynamicIfNeed(handler, commentArea.sourceId);
+        handler.onScanAborted(isStopRequested());
     }
 
     private CommentArea forwardDynamicToCreateNewCommentArea(EventHandler eventHandler,String dynamicIdToBeForward,Account account) throws IOException, BiliBiliApiException {
@@ -163,14 +178,6 @@ public class SensitiveScannerTask extends CommentOperateTask<SensitiveScannerTas
         if (forwardDynamicAccount != null) {
             eventHandler.onDeleteForwardedDynamic(dynamicId);
             commentManipulator.deleteDynamic(dynamicId,forwardDynamicAccount);
-        }
-    }
-
-    public static String[] splitFromTheMiddle(String input) {
-        if (input.length() >= 8) {
-            return new String[]{input.substring(0, input.length() / 2), input.substring(input.length() / 2)};
-        } else {
-            return null;
         }
     }
 
@@ -209,6 +216,10 @@ public class SensitiveScannerTask extends CommentOperateTask<SensitiveScannerTas
         void onCheckingComment(int currProgress, int max);
 
         void onCheckResult(SensitiveScanResult result);
+
+        void onWaitPublish(int waitedSeconds, int maxSeconds);
+
+        void onScanAborted(boolean byUser);
 
         void onScanComplete();
     }

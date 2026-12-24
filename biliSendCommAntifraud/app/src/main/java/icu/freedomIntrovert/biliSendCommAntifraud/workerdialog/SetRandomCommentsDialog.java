@@ -104,8 +104,14 @@ public class SetRandomCommentsDialog {
                     return;
                 }
                 dialog.dismiss();
-                new RandomCommentGenerateTask(context, (Account) spinner.getSelectedItem(),
-                        commentAreaLocation,min, max, quantity, new RCGHandler(editText)).execute();
+                RCGHandler handler = new RCGHandler(editText);
+                RandomCommentGenerateTask task = new RandomCommentGenerateTask(context, (Account) spinner.getSelectedItem(),
+                        commentAreaLocation,min, max, quantity, handler);
+                handler.dialog.getButton(DialogInterface.BUTTON_NEGATIVE).setOnClickListener(stop -> {
+                    stop.setEnabled(false);
+                    task.requestStop();
+                });
+                task.execute();
             });
 
         });
@@ -124,6 +130,7 @@ public class SetRandomCommentsDialog {
                     .setTitle("随机评论生成")
                     .setMessage("准备生成评论……")
                     .setCancelable(false)
+                    .setNegativeButton("停止", null)
                     .setMax(5000)
                     .setIndeterminate(true)
                     .show();
@@ -138,6 +145,7 @@ public class SetRandomCommentsDialog {
         @Override
         public void onGeneratedAndSentComment(String comment, int quantity, int index) {
             dialog.setMessage(String.format("已生成评论并发送:[%s]\n等待5秒后检查是否被Ban\n进度: %s/%s", comment, index, quantity));
+            dialog.setMax(5000);
             dialog.setIndeterminate(false);
         }
 
@@ -150,6 +158,14 @@ public class SetRandomCommentsDialog {
         public void onCheckingComment() {
             dialog.setMessage("正在检查评论是否被Ban");
             dialog.setIndeterminate(true);
+        }
+
+        @Override
+        public void onWaitPublish(int waitedSeconds, int maxSeconds) {
+            dialog.setMessage(String.format("评论还未公开，继续等待……\n已等待%s秒，最多%s秒", waitedSeconds, maxSeconds));
+            dialog.setIndeterminate(false);
+            dialog.setMax(maxSeconds);
+            dialog.setProgress(waitedSeconds);
         }
 
         @Override

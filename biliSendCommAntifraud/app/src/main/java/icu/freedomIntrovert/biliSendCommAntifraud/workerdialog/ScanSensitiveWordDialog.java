@@ -75,8 +75,13 @@ public class ScanSensitiveWordDialog {
     }
 
     private static void toScan(Context context, Comment comment, Account forwardDynamicAccount, CommentArea commentArea, CallBack callBack) {
+        ScanEventHandler eventHandler = new ScanEventHandler(context, comment, callBack);
         SensitiveScannerTask sensitiveScannerTask = new SensitiveScannerTask(context, comment,
-                forwardDynamicAccount, commentArea, new ScanEventHandler(context, comment, callBack));
+                forwardDynamicAccount, commentArea, eventHandler);
+        eventHandler.buttonStop.setOnClickListener(v -> {
+            eventHandler.buttonStop.setEnabled(false);
+            sensitiveScannerTask.requestStop();
+        });
         sensitiveScannerTask.execute();
     }
 
@@ -90,6 +95,7 @@ public class ScanSensitiveWordDialog {
         private final TextView txv_scanning_status;
         private final TextView txv_scanning_progress;
         Button buttonClose;
+        final Button buttonStop;
         private final ForegroundColorSpan greenSpan;
         private final ForegroundColorSpan redSpan;
         private final ForegroundColorSpan yellowSpan;
@@ -112,7 +118,9 @@ public class ScanSensitiveWordDialog {
                     .setView(dialogView)
                     .setCancelable(false)
                     .setPositiveButton("关闭", null)
+                    .setNegativeButton("停止扫描", null)
                     .show();
+            buttonStop = dialog.getButton(DialogInterface.BUTTON_NEGATIVE);
             buttonClose = dialog.getButton(DialogInterface.BUTTON_POSITIVE);
             buttonClose.setEnabled(false);
             commentText = this.comment.comment;
@@ -156,6 +164,7 @@ public class ScanSensitiveWordDialog {
             pb_scanning_ssw.setProgress(1);
             pb_wait.setIndeterminate(false);
             buttonClose.setEnabled(true);
+            buttonStop.setEnabled(false);
         }
 
         @Override
@@ -217,9 +226,30 @@ public class ScanSensitiveWordDialog {
             txv_scanning_status.setText("检查完成，即将进行下一检查");
         }
 
+        @SuppressLint("SetTextI18n")
+        @Override
+        public void onWaitPublish(int waitedSeconds, int maxSeconds) {
+            txv_scanning_status.setText("测试评论还未公开，已等待" + waitedSeconds + "秒，最多" + maxSeconds
+                    + "秒。B站现在通常要几分钟才公开新评论，每一步都要等");
+            pb_wait.setIndeterminate(false);
+            pb_wait.setMax(maxSeconds);
+            pb_wait.setProgress(waitedSeconds);
+        }
+
+        @Override
+        public void onScanAborted(boolean byUser) {
+            dialog.setTitle("扫描中止");
+            txv_scanning_status.setText(byUser ? "已停止扫描，结果未保存"
+                    : "测试评论一直没有公开，无法判断是否被ban，扫描中止，结果未保存。请稍后再试");
+            pb_wait.setIndeterminate(false);
+            buttonClose.setEnabled(true);
+            buttonStop.setEnabled(false);
+        }
+
         @Override
         public void onScanComplete() {
             dialog.setTitle("扫描已完成");
+            buttonStop.setEnabled(false);
             txv_scanning_status.setText("扫描结束！（红色部分不是敏感词，只是粗略位置！）");
             buttonClose.setEnabled(true);
             buttonClose.setOnClickListener(v -> dialog.dismiss());

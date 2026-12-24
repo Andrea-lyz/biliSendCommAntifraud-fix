@@ -31,6 +31,7 @@ import icu.freedomIntrovert.biliSendCommAntifraud.account.Account;
 import icu.freedomIntrovert.biliSendCommAntifraud.account.AccountManger;
 import icu.freedomIntrovert.biliSendCommAntifraud.async.BiliBiliApiRequestHandler;
 import icu.freedomIntrovert.biliSendCommAntifraud.async.DeleteCommentTask;
+import icu.freedomIntrovert.biliSendCommAntifraud.async.commentcheck.RecheckPolicy;
 import icu.freedomIntrovert.biliSendCommAntifraud.async.commentcheck.ReviewCommentStatusTask;
 import icu.freedomIntrovert.biliSendCommAntifraud.comment.CommentManipulator;
 import icu.freedomIntrovert.biliSendCommAntifraud.comment.CommentUtil;
@@ -388,13 +389,14 @@ public class HistoryCommentAdapter extends RecyclerView.Adapter<HistoryCommentAd
                 });
                 return true;
             });
-            popupMenu.getMenu().add("检查评论区").setOnMenuItemClickListener(item -> {
-                new CheckCommentAreaDialog(context).show(historyComment);
-                return true;
-            });
         }
 
         if (!historyComment.lastState.equals(HistoryComment.STATE_SENSITIVE)) {
+            //评论正常也可以检查，评论区之后可能会被戒严
+            popupMenu.getMenu().add("戒严检查").setOnMenuItemClickListener(item -> {
+                new CheckCommentAreaDialog(context).show(historyComment);
+                return true;
+            });
             popupMenu.getMenu().add("删除B站上的评论").setOnMenuItemClickListener(item -> {
                 new AlertDialog.Builder(context)
                         .setTitle("确认删除吗？")
@@ -480,7 +482,9 @@ public class HistoryCommentAdapter extends RecyclerView.Adapter<HistoryCommentAd
                         resultMessage =  "评论疑似审核中，但你之前申诉说没有可申诉的，请等待十分钟左右再来复查";
                         break;
                     case HistoryComment.STATE_UNDER_REVIEW:
-                        resultMessage = "有账号:Y,无账号:Y,无账号seek_rpid:N，评论审核中或ShadowBan+";
+                        resultMessage = RecheckPolicy.isSettled(historyComment.ageMs())
+                                ? "评论发布已超过" + RecheckPolicy.SETTLE_MINUTES + "分钟，无账号下仍未找到，评论审核中或ShadowBan+"
+                                : "评论还未公开，可能仍在审核，请过几分钟再来复查";
                         break;
                     default:
                         resultMessage = HistoryComment.getStateDesc(historyComment.lastState);

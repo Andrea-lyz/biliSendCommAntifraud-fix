@@ -2,6 +2,7 @@ package icu.freedomIntrovert.biliSendCommAntifraud.async.commentcheck;
 
 import android.content.Context;
 
+import java.io.IOException;
 import java.util.ArrayList;
 
 import icu.freedomIntrovert.biliSendCommAntifraud.account.Account;
@@ -35,6 +36,9 @@ public class RandomCommentGenerateTask extends CommentOperateTask<RandomCommentG
         }
         ArrayList<String> result = new ArrayList<>();
         for (int i = 0; i < quantity; i++) {
+            if (isStopRequested()) {
+                throw new IOException("已停止生成");
+            }
             String randomChineseString = RandomChineseStringGenerator.generateRandomLengthChineseString(minLength, maxLength);
             CommentAddResult commentAddResult = commentManipulator.sendComment(randomChineseString, 0, 0, commentArea, account);
             handler.onGeneratedAndSentComment(randomChineseString,quantity,i);
@@ -43,8 +47,13 @@ public class RandomCommentGenerateTask extends CommentOperateTask<RandomCommentG
                 handler.onWaitProgress(i1);
             }
             handler.onCheckingComment();
-            BiliComment foundComment = commentManipulator.findComment(commentAddResult.reply, account);
-            if (foundComment == null){
+            TestCommentJudge.Verdict verdict = judgeTestComment(commentArea, commentAddResult.rpid, account, handler::onWaitPublish);
+            if (verdict == TestCommentJudge.Verdict.UNDETERMINED) {
+                //不能当作被ban来重新生成，否则会不停地发评论
+                commentManipulator.deleteComment(commentArea, commentAddResult.rpid, account);
+                throw new IOException(isStopRequested() ? "已停止生成" : "测试评论长时间未公开，无法判断是否被Ban，已停止生成");
+            }
+            if (verdict == TestCommentJudge.Verdict.BANNED){
                 handler.onCommentBanned(commentAddResult.reply);
                 i--;
             } else {
@@ -67,6 +76,7 @@ public class RandomCommentGenerateTask extends CommentOperateTask<RandomCommentG
          */
         void onWaitProgress(int time);
         void onCheckingComment();
+        void onWaitPublish(int waitedSeconds, int maxSeconds);
         void onCommentBanned(BiliComment reply);
         void onCommentOk(BiliComment reply);
 

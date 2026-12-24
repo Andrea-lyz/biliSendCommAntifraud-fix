@@ -32,7 +32,11 @@ public class AreaMartialLawCheckTask extends CommentOperateTask<AreaMartialLawCh
             handler.onWaitProgress(i);
         }
         handler.onStartCheck();
-        if (commentManipulator.findComment(commentAddResult.reply, account) != null) {
+        TestCommentJudge.Verdict verdict = judgeTestComment(commentArea, testCommentRpid, account, handler::onWaitPublish);
+        if (verdict == TestCommentJudge.Verdict.UNDETERMINED) {
+            commentManipulator.deleteComment(commentArea, testCommentRpid, account);
+            handler.onUndetermined(isStopRequested());
+        } else if (verdict == TestCommentJudge.Verdict.VISIBLE) {
             commentManipulator.deleteComment(commentArea, testCommentRpid, account);
             statisticsDB.updateCheckedArea(comment.rpid, HistoryComment.CHECKED_NOT_MARTIAL_LAW);
             handler.onAreaOk();
@@ -50,6 +54,8 @@ public class AreaMartialLawCheckTask extends CommentOperateTask<AreaMartialLawCh
         void onTestCommentSent(String testComment, int maxProgress);
         void onWaitProgress(int progress);
         void onStartCheck();
+        void onWaitPublish(int waitedSeconds, int maxSeconds);
+        void onUndetermined(boolean stoppedByUser);
         void onAreaOk();
         void onMartialLaw();
     }

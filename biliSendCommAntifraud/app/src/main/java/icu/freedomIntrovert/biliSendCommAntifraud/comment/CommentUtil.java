@@ -17,6 +17,7 @@ import icu.freedomIntrovert.biliSendCommAntifraud.CommentMonitoringService;
 import icu.freedomIntrovert.biliSendCommAntifraud.Config;
 import icu.freedomIntrovert.biliSendCommAntifraud.NotificationService;
 import icu.freedomIntrovert.biliSendCommAntifraud.R;
+import icu.freedomIntrovert.biliSendCommAntifraud.async.commentcheck.RecheckPolicy;
 import icu.freedomIntrovert.biliSendCommAntifraud.comment.bean.CommentArea;
 import icu.freedomIntrovert.biliSendCommAntifraud.comment.bean.HistoryComment;
 import icu.freedomIntrovert.biliSendCommAntifraud.db.StatisticsDBOpenHelper;
@@ -64,6 +65,28 @@ public class CommentUtil {
         startMonitoringComment(context, historyComment.rpid);
     }
 
+    /**
+     * 评论暂未公开时自动转后台监控，直到公开或满足判定ShadowBan的时长。不弹窗，条件不满足就不启动
+     *
+     * @return 是否已开始监控
+     */
+    public static boolean autoMonitorUntilSettled(Context context, HistoryComment historyComment) {
+        if (RecheckPolicy.isSettled(historyComment.ageMs())
+                || !NotificationService.checkNotificationPermission(context)
+                || StatisticsDBOpenHelper.getInstance(context).getHistoryComment(historyComment.rpid) == null) {
+            return false;
+        }
+        startMonitoringService(context, historyComment.rpid, RecheckPolicy.monitorMinutes(historyComment.ageMs()));
+        return true;
+    }
+
+    private static void startMonitoringService(Context context, long rpid, int timeoutMinute) {
+        Intent serviceIntent = new Intent(context, CommentMonitoringService.class);
+        serviceIntent.putExtra("rpid", rpid);
+        serviceIntent.putExtra("timeout", timeoutMinute);
+        ContextCompat.startForegroundService(context, serviceIntent);
+    }
+
     @SuppressLint("SetTextI18n")
     private static void startMonitoringComment(Context context, long rpid){
         View dialogView = View.inflate(context,R.layout.edit_text,null);
@@ -83,10 +106,7 @@ public class CommentUtil {
                 editText.setError("请输入时间！");
                 return;
             }
-            Intent serviceIntent = new Intent(context, CommentMonitoringService.class);
-            serviceIntent.putExtra("rpid",rpid);
-            serviceIntent.putExtra("timeout",Integer.parseInt(input));
-            ContextCompat.startForegroundService(context, serviceIntent);
+            startMonitoringService(context, rpid, Integer.parseInt(input));
             Toast.makeText(context, "监控已开始，状态改变时通知您，下拉通知栏可查看进度", Toast.LENGTH_SHORT).show();
             dialog.dismiss();
         });

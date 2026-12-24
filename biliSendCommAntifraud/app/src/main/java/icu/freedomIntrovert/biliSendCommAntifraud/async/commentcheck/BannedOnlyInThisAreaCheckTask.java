@@ -34,7 +34,11 @@ public class BannedOnlyInThisAreaCheckTask extends CommentOperateTask<BannedOnly
         Thread.sleep(config.getWaitTime());
         handler.onStartCheck();
         //在自己评论区寻找此条测试评论
-        if (commentManipulator.findComment(comment,account) != null) {
+        TestCommentJudge.Verdict verdict = judgeTestComment(commentArea, testCommentRpid, account, handler::onWaitPublish);
+        if (verdict == TestCommentJudge.Verdict.UNDETERMINED) {
+            commentManipulator.deleteComment(commentArea,testCommentRpid,account);
+            handler.onUndetermined(isStopRequested());
+        } else if (verdict == TestCommentJudge.Verdict.VISIBLE) {
             commentManipulator.deleteComment(commentArea,testCommentRpid,account);
             if (config.getRecordeHistoryIsEnable()){
                 statisticsDB.updateCheckedArea(comment.rpid, HistoryComment.CHECKED_ONLY_BANNED_IN_THIS_AREA);
@@ -55,6 +59,10 @@ public class BannedOnlyInThisAreaCheckTask extends CommentOperateTask<BannedOnly
         void onCommentSentToYourArea(CommentArea commentArea, int waitTime);
 
         void onStartCheck();
+
+        void onWaitPublish(int waitedSeconds, int maxSeconds);
+
+        void onUndetermined(boolean stoppedByUser);
 
         void thenOnlyBannedInThisArea();
 

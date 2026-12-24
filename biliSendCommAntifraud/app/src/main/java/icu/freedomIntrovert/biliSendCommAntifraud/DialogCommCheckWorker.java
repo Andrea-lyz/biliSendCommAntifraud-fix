@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import icu.freedomIntrovert.biliSendCommAntifraud.account.Account;
 import icu.freedomIntrovert.biliSendCommAntifraud.async.DeleteCommentTask;
 import icu.freedomIntrovert.biliSendCommAntifraud.async.commentcheck.CommentCheckTask;
+import icu.freedomIntrovert.biliSendCommAntifraud.async.commentcheck.RecheckPolicy;
 import icu.freedomIntrovert.biliSendCommAntifraud.comment.CommentUtil;
 import icu.freedomIntrovert.biliSendCommAntifraud.comment.bean.Comment;
 import icu.freedomIntrovert.biliSendCommAntifraud.comment.bean.CommentArea;
@@ -96,6 +97,14 @@ public class DialogCommCheckWorker {
             @Override
             public void onStartWaitHasPicture(long totalCommWaitMs, long totalPicWaitMs, long totalMs) {
                 waitMessage = "评论包含图片，等待" + totalCommWaitMs + "+" + totalPicWaitMs + "=" + totalMs + "ms后检查评论\n当前剩余：%s ms";
+                dialog.setIndeterminate(false);
+                dialog.setMax((int) totalMs);
+                dialog.getButton(DialogInterface.BUTTON_POSITIVE).setEnabled(true);
+            }
+
+            @Override
+            public void onStartWaitRecheck(int times, int maxTimes, long totalMs) {
+                waitMessage = "无账号下暂未找到该评论，可能还未同步或审核完，稍后复核（" + times + "/" + maxTimes + "）\n当前剩余：%s ms";
                 dialog.setIndeterminate(false);
                 dialog.setMax((int) totalMs);
                 dialog.getButton(DialogInterface.BUTTON_POSITIVE).setEnabled(true);
@@ -199,6 +208,8 @@ public class DialogCommCheckWorker {
         long rpid = comment.rpid;
         String commentText = comment.comment;
         AlertDialog.Builder resultDialogBuilder = new AlertDialog.Builder(context).setTitle("检查结果");
+        //刚发布还没公开，此时下不了结论
+        boolean pending = RecheckPolicy.isPending(comment);
         switch (bannedType) {
             case BANNED_TYPE_SHADOW_BAN:
                 resultDialogBuilder.setIcon(R.drawable.hide_black);
@@ -213,8 +224,16 @@ public class DialogCommCheckWorker {
                 break;
             case BANNED_TYPE_UNDER_REVIEW:
                 resultDialogBuilder.setIcon(R.drawable.i_black);
+                if (pending) {
+                    resultDialogBuilder.setMessage("您的评论“" + CommentUtil.omitComment(commentText, 100) +
+                            "”已发布，但在无账号环境下暂时还看不到。新评论可能要几分钟后才对外公开，现在还不能判定为ShadowBan。\n" +
+                            (CommentUtil.autoMonitorUntilSettled(context, comment)
+                                    ? "已自动转为后台监控，公开或被ShadowBan时都会通知您，最长监控到发布满" + RecheckPolicy.SETTLE_MINUTES + "分钟"
+                                    : "未能自动监控（需要通知权限并开启历史评论记录），请过几分钟到历史记录复查"));
+                    break;
+                }
                 resultDialogBuilder.setMessage("您的评论“" + CommentUtil.omitComment(commentText, 100) +
-                        "”在无账号环境下无法找到，自己账号下获取该评论的回复列表成功，接着又能在无账号下获取回复，疑似审核中。建议你直接去申诉，因为它很可能回复“无可申诉评论”，请后续约十分钟来历史记录复查！\n" +
+                        "”在无账号环境下无法找到，自己账号下获取该评论的回复列表成功，疑似审核中。建议你直接去申诉，因为它很可能回复“无可申诉评论”，请后续约十分钟来历史记录复查！\n" +
                         "您也可以在更多评论选项中选择『监控评论』对此评论进行监控，若评论状态变化将通知您");
                 break;
             case BANNED_TYPE_QUICK_DELETE:
@@ -236,7 +255,7 @@ public class DialogCommCheckWorker {
         }
         resultDialogBuilder.setOnDismissListener(listener);
         resultDialogBuilder.setPositiveButton("关闭", new VoidDialogInterfaceOnClickListener());
-        resultDialogBuilder.setNeutralButton("检查评论区", null);
+        resultDialogBuilder.setNeutralButton("戒严检查", null);
         resultDialogBuilder.setNegativeButton("更多评论选项", null);
         AlertDialog resultDialog = resultDialogBuilder.show();
         //检查评论区

@@ -125,7 +125,15 @@ public class LoggerInterceptor implements Interceptor {
             out.put("code", obj.get("code"));
             out.put("message", obj.get("message"));
             out.put("ttl", obj.get("ttl"));
-            out.put("has_data", obj.get("data") != null);
+            Object data = obj.get("data");
+            out.put("has_data", data != null);
+            //评论状态码，用于区分"还没公开"和ShadowBan，不含隐私
+            Object root = data instanceof com.alibaba.fastjson.JSONObject
+                    ? ((com.alibaba.fastjson.JSONObject) data).get("root") : null;
+            if (root instanceof com.alibaba.fastjson.JSONObject) {
+                out.put("root_state", ((com.alibaba.fastjson.JSONObject) root).get("state"));
+                out.put("root_attr", ((com.alibaba.fastjson.JSONObject) root).get("attr"));
+            }
             return out.toJSONString();
         } catch (Exception e) {
             return "{\"truncated\":true}";
