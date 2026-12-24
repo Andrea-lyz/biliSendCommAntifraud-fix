@@ -19,7 +19,10 @@ public final class RecheckPolicy {
 
     /** 刚发布还没公开，此时下不了结论 */
     public static boolean isPending(HistoryComment comment) {
-        return HistoryComment.STATE_UNDER_REVIEW.equals(comment.lastState) && !isSettled(comment.ageMs());
+        //申诉提示无可申诉的评论，疑似审核中时会保持"疑似正常"
+        return (HistoryComment.STATE_UNDER_REVIEW.equals(comment.lastState)
+                || HistoryComment.STATE_SUSPECTED_NO_PROBLEM.equals(comment.lastState))
+                && !isSettled(comment.ageMs());
     }
 
     /** 该评论是否已经确定不能正常显示。没有检查记录的评论按不能显示处理 */

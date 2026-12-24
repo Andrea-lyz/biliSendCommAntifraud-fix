@@ -215,6 +215,18 @@ public class StatisticsDBOpenHelper extends SQLiteOpenHelper {
         values.put("checked_area", areaChecked);
         return db.update(TABLE_NAME_HISTORY_COMMENT, values, "rpid = ?", new String[]{String.valueOf(rpid)});
     }
+
+    /** 见{@link HistoryComment#clearOutdatedCheckedArea()}，直接按数据库里的值判断，因为内存里的可能没有更新 */
+    public int clearOutdatedCheckedArea(long rpid) {
+        ContentValues values = new ContentValues();
+        values.put("checked_area", HistoryComment.CHECKED_NOT_MARTIAL_LAW);
+        return getWritableDatabase().update(TABLE_NAME_HISTORY_COMMENT, values,
+                "rpid = ? AND last_state = ? AND checked_area IN ("
+                        + HistoryComment.CHECKED_ONLY_BANNED_IN_THIS_AREA + ","
+                        + HistoryComment.CHECKED_NOT_ONLY_BANNED_IN_THIS_AREA + ")",
+                new String[]{String.valueOf(rpid), HistoryComment.STATE_NORMAL});
+    }
+
     public List<HistoryComment> queryAllHistoryComments(String[][] unequalFields,String dateOrderBy) {
         StringBuilder sb = new StringBuilder();
         if (unequalFields != null && unequalFields.length >= 1) {

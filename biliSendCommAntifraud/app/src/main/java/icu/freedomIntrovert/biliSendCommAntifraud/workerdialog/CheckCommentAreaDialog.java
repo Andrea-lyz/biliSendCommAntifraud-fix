@@ -15,6 +15,7 @@ import icu.freedomIntrovert.biliSendCommAntifraud.account.AccountManger;
 import icu.freedomIntrovert.biliSendCommAntifraud.async.commentcheck.AreaMartialLawCheckTask;
 import icu.freedomIntrovert.biliSendCommAntifraud.async.commentcheck.BannedOnlyInThisAreaCheckTask;
 import icu.freedomIntrovert.biliSendCommAntifraud.async.commentcheck.CommentOperateTask;
+import icu.freedomIntrovert.biliSendCommAntifraud.async.commentcheck.OriginalCommentState;
 import icu.freedomIntrovert.biliSendCommAntifraud.async.commentcheck.RecheckPolicy;
 import icu.freedomIntrovert.biliSendCommAntifraud.comment.bean.Comment;
 import icu.freedomIntrovert.biliSendCommAntifraud.comment.bean.CommentArea;
@@ -23,10 +24,17 @@ import icu.freedomIntrovert.biliSendCommAntifraud.view.ProgressBarDialog;
 public class CheckCommentAreaDialog {
     Context context;
     AccountManger accountManger;
+    /** 历史记录有变化时刷新界面 */
+    private Runnable onHistoryChanged = () -> {};
 
     public CheckCommentAreaDialog(Context context) {
         this.context = context;
         accountManger = AccountManger.getInstance(context);
+    }
+
+    public void show(Comment comment, Runnable onHistoryChanged) {
+        this.onHistoryChanged = onHistoryChanged;
+        show(comment);
     }
 
     public void show(Comment comment){
@@ -94,6 +102,7 @@ public class CheckCommentAreaDialog {
             @Override
             public void onAreaOk() {
                 dialog.dismiss();
+                onHistoryChanged.run();
                 if (!RecheckPolicy.isKnownHidden(comment)) {
                     //评论本身正常或还没公开，没有必要检查是否仅在此评论区被ban
                     DialogUtil.dialogMessage(context, "评论区检查结果", "评论区没有戒严");
@@ -112,6 +121,7 @@ public class CheckCommentAreaDialog {
             @Override
             public void onMartialLaw() {
                 dialog.dismiss();
+                onHistoryChanged.run();
                 DialogUtil.dialogMessage(context,"评论区检查结果","评论区被戒严（仅供参考，请考虑『账号-内容域』，建议使用多账号证明）");
             }
 
@@ -126,7 +136,7 @@ public class CheckCommentAreaDialog {
     }
 
     private static String undeterminedMessage(boolean stoppedByUser) {
-        return stoppedByUser ? "已停止检查，没有得出结论（测试评论已删除）"
+        return stoppedByUser ? "已停止检查，没有得出结论，测试评论不会保留"
                 : "测试评论一直没有公开，暂时无法判断（测试评论已删除）。" +
                 "可能只是审核较慢，也可能是这个评论区要审核后才显示评论，请稍后再试";
     }
@@ -154,6 +164,16 @@ public class CheckCommentAreaDialog {
             public void onAccountCommentAreaNotSet(Account account) {
                 dialog.dismiss();
                 DialogUtil.dialogMessage(context,"错误","你的账号 "+account+"未设置评论区，请到账号管理设置评论区后回到历史评论记录来检查");
+            }
+
+            @Override
+            public void onRecheckingOriginal() {
+                dialog.setMessage("正在复查原评论……");
+            }
+
+            @Override
+            public void onOriginalNotHidden(OriginalCommentState state) {
+                showResult(state.stopReason);
             }
 
             @Override
@@ -194,6 +214,7 @@ public class CheckCommentAreaDialog {
 
             private void showResult(String message) {
                 dialog.dismiss();
+                onHistoryChanged.run();
                 new AlertDialog.Builder(context)
                         .setTitle("检查结果")
                         .setMessage(message)

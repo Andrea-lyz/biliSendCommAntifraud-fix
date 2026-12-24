@@ -74,6 +74,17 @@ public class SensitiveScannerTask extends CommentOperateTask<SensitiveScannerTas
             handler.onCommentAccountNotFound(comment.uid);
             return;
         }
+        handler.onRecheckingOriginal();
+        OriginalCommentState originalState = recheckOriginalComment(comment, account);
+        //无法复查时（比如原评论区已关闭）仍可到其他评论区扫描
+        if (originalState == OriginalCommentState.VISIBLE || originalState == OriginalCommentState.PENDING) {
+            handler.onOriginalNotHidden(originalState);
+            return;
+        }
+        if (isStopRequested()) {
+            handler.onScanAborted(true);
+            return;
+        }
         //当前评论区全文检查会导致“重复评论，请勿刷屏”。全文检查仅限其他评论区，用处是判断当前评论区自身是否存在问题（仅在此评论区被Ban）
         boolean needFullTextCheck = false;
         //首先依据评论区判断3个选项 自己评论区检查 | 小号转发动态生成评论区检查 | 当前评论区检查
@@ -203,6 +214,8 @@ public class SensitiveScannerTask extends CommentOperateTask<SensitiveScannerTas
     public interface EventHandler extends BaseEventHandler{
         void onCommentAccountNotFound(long uid);
         void onNotSetForwardDynamic();
+        void onRecheckingOriginal();
+        void onOriginalNotHidden(OriginalCommentState state);
         void onCheckingCommentFullText(long waitTime);
         void onCommentFullTextIsNormal(CommentArea commentArea);
         void onNewSleepProgressMax(int max);

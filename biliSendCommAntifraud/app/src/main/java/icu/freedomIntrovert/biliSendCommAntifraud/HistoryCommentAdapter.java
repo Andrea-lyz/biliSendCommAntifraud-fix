@@ -394,7 +394,13 @@ public class HistoryCommentAdapter extends RecyclerView.Adapter<HistoryCommentAd
         if (!historyComment.lastState.equals(HistoryComment.STATE_SENSITIVE)) {
             //评论正常也可以检查，评论区之后可能会被戒严
             popupMenu.getMenu().add("戒严检查").setOnMenuItemClickListener(item -> {
-                new CheckCommentAreaDialog(context).show(historyComment);
+                dialog.dismiss();
+                new CheckCommentAreaDialog(context).show(historyComment, () -> {
+                    int position = historyCommentList.indexOf(historyComment);
+                    if (position >= 0) {
+                        notifyItemChanged(position);
+                    }
+                });
                 return true;
             });
             popupMenu.getMenu().add("删除B站上的评论").setOnMenuItemClickListener(item -> {

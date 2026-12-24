@@ -22,6 +22,7 @@ import icu.freedomIntrovert.biliSendCommAntifraud.R;
 import icu.freedomIntrovert.biliSendCommAntifraud.VoidDialogInterfaceOnClickListener;
 import icu.freedomIntrovert.biliSendCommAntifraud.account.Account;
 import icu.freedomIntrovert.biliSendCommAntifraud.account.AccountManger;
+import icu.freedomIntrovert.biliSendCommAntifraud.async.commentcheck.OriginalCommentState;
 import icu.freedomIntrovert.biliSendCommAntifraud.async.commentcheck.SensitiveScannerTask;
 import icu.freedomIntrovert.biliSendCommAntifraud.comment.bean.Comment;
 import icu.freedomIntrovert.biliSendCommAntifraud.comment.bean.CommentArea;
@@ -142,6 +143,23 @@ public class ScanSensitiveWordDialog {
         public void onNotSetForwardDynamic() {
             dialog.dismiss();
             Toast.makeText(context, "你未设置被转发动态，请到主页设置（返回历史评论来扫描）", Toast.LENGTH_SHORT).show();
+        }
+
+        @Override
+        public void onRecheckingOriginal() {
+            txv_scanning_status.setText("正在复查原评论……");
+        }
+
+        @Override
+        public void onOriginalNotHidden(OriginalCommentState state) {
+            dialog.setTitle("扫描终止");
+            txv_scanning_status.setText(state.stopReason);
+            pb_wait.setIndeterminate(false);
+            buttonClose.setEnabled(true);
+            buttonStop.setEnabled(false);
+            if (callBack != null) {
+                callBack.onScanComplete(comment);
+            }
         }
 
         @Override

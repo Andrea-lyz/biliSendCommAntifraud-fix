@@ -38,11 +38,11 @@ public class AreaMartialLawCheckTask extends CommentOperateTask<AreaMartialLawCh
             handler.onUndetermined(isStopRequested());
         } else if (verdict == TestCommentJudge.Verdict.VISIBLE) {
             commentManipulator.deleteComment(commentArea, testCommentRpid, account);
-            statisticsDB.updateCheckedArea(comment.rpid, HistoryComment.CHECKED_NOT_MARTIAL_LAW);
+            updateCheckedArea(comment, HistoryComment.CHECKED_NOT_MARTIAL_LAW);
             handler.onAreaOk();
         } else {
             if (config.getRecordeHistoryIsEnable()) {
-                statisticsDB.updateCheckedArea(comment.rpid, HistoryComment.CHECKED_MARTIAL_LAW);
+                updateCheckedArea(comment, HistoryComment.CHECKED_MARTIAL_LAW);
                 statisticsDB.insertMartialLawCommentArea(commentManipulator.getMartialLawCommentArea(commentArea, testCommentRpid, account));
             }
             commentManipulator.deleteComment(commentArea, testCommentRpid, account);
