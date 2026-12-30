@@ -8,7 +8,11 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
+import icu.freedomIntrovert.biliSendCommAntifraud.live.LiveCommentCheck;
 import android.os.Bundle;
+import android.os.PowerManager;
 import android.os.Handler;
 import android.text.TextUtils;
 import android.view.Menu;
@@ -280,6 +284,8 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
             }
         });
 
+        initLiveUpdateSwitch();
+
         initConfigSwitch(config.getEnablePostPictureHook(), R.id.cl_enable_post_pictures_hook,
                 R.id.sw_enable_post_pictures_hook,true, (buttonView, isChecked) -> {
                     config.setEnableReplacePostPictureHook(isChecked);
@@ -292,6 +298,39 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
 
 
     }
+
+    /** 除了本应用的设置，还需要用户在系统设置里允许，所以显示的是实际是否生效 */
+    private void initLiveUpdateSwitch() {
+        findViewById(R.id.cl_live_update).setVisibility(Build.VERSION.SDK_INT >= 36 ? View.VISIBLE : View.GONE);
+        initConfigSwitch(LiveCommentCheck.isAvailable(context), R.id.cl_live_update, R.id.sw_live_update, (buttonView, isChecked) -> {
+            config.setLiveUpdateEnable(isChecked);
+            if (!isChecked) {
+                return;
+            }
+            if (getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName())) {
+                requestLiveUpdatePermission();
+                return;
+            }
+            //没有允许后台运行时，国内的ColorOS会冻结后台应用，有前台服务也一样
+            new AlertDialog.Builder(context)
+                    .setTitle("建议允许后台运行")
+                    .setMessage("使用流体云时，检查会在后台进行。请在接下来的页面里允许本应用不受电池优化限制，否则系统可能冻结检查，等你打开本应用才出结果。")
+                    .setNegativeButton("以后再说", null)
+                    .setPositiveButton("去设置", (dialog, which) ->
+                            startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)))
+                    .setOnDismissListener(dialog -> requestLiveUpdatePermission())
+                    .show();
+        });
+    }
+
+    private void requestLiveUpdatePermission() {
+        if (!LiveCommentCheck.isAvailable(context) && NotificationService.checkOrRequestNotificationPermission(context)) {
+            Toast.makeText(context, "请开启「流体云显示实时活动」（实时通知）", Toast.LENGTH_LONG).show();
+            startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+        }
+    }
+
     private void initConfigSwitch(boolean initValue, int itemViewRes, int switchRes,boolean needXposed, CompoundButton.OnCheckedChangeListener listener){
         View itemView = findViewById(itemViewRes);
         SwitchCompat switchCompat = findViewById(switchRes);

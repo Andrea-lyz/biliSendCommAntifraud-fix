@@ -207,6 +207,15 @@ public class Config {
         sp.edit().putBoolean("use_client_cookie",enable).apply();
     }
 
+    /** 自动检查评论时用流体云（实时通知）显示进度，而不是弹窗 */
+    public boolean getLiveUpdateEnable(){
+        return sp.getBoolean("live_update_enable", true);
+    }
+
+    public void setLiveUpdateEnable(boolean enable){
+        sp.edit().putBoolean("live_update_enable",enable).apply();
+    }
+
     public boolean getEnablePostPictureHook() {
         return sp.getBoolean("post_picture_hook", true);
     }

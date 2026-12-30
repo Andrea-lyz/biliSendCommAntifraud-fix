@@ -49,6 +49,33 @@
 
     </style>
 
+    <!-- 全透明，看不出打开过 -->
+    <style name="transparent_activity" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowDisablePreview">true</item>
+        <item name="colorAccent">@color/pink</item>
+    </style>
+
+    <!-- 从屏幕底部弹出的面板 -->
+    <style name="transparent_activity.BottomPanel">
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:backgroundDimAmount">0.45</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@color/background</item>
+    </style>
+
+    <style name="BottomPanelButton" parent="Widget.AppCompat.Button.Borderless.Colored">
+        <item name="android:textSize">15sp</item>
+        <item name="android:stateListAnimator">@null</item>
+    </style>
+
+    <style name="BottomPanelButton.Primary">
+        <item name="android:background">@drawable/bg_panel_button_primary</item>
+        <item name="android:textColor">@color/white</item>
+    </style>
+
     <style name="Theme.Toolbar" parent="ThemeOverlay.AppCompat.Dark.ActionBar">
         <item name="colorControlNormal">#ffffff</item>
     </style>

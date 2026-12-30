@@ -65,15 +65,20 @@ public class CommentUtil {
         startMonitoringComment(context, historyComment.rpid);
     }
 
+    /** 评论暂未公开，并且满足自动转后台监控的条件 */
+    public static boolean canAutoMonitor(Context context, HistoryComment historyComment) {
+        return RecheckPolicy.isPending(historyComment)
+                && NotificationService.checkNotificationPermission(context)
+                && StatisticsDBOpenHelper.getInstance(context).getHistoryComment(historyComment.rpid) != null;
+    }
+
     /**
      * 评论暂未公开时自动转后台监控，直到公开或满足判定ShadowBan的时长。不弹窗，条件不满足就不启动
      *
      * @return 是否已开始监控
      */
     public static boolean autoMonitorUntilSettled(Context context, HistoryComment historyComment) {
-        if (RecheckPolicy.isSettled(historyComment.ageMs())
-                || !NotificationService.checkNotificationPermission(context)
-                || StatisticsDBOpenHelper.getInstance(context).getHistoryComment(historyComment.rpid) == null) {
+        if (!canAutoMonitor(context, historyComment)) {
             return false;
         }
         startMonitoringService(context, historyComment.rpid, RecheckPolicy.monitorMinutes(historyComment.ageMs()));
