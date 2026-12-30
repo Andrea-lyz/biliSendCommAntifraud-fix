@@ -1,6 +1,5 @@
 package icu.freedomIntrovert.biliSendCommAntifraud.comment.bean;
 
-import android.text.TextUtils;
 
 import androidx.annotation.NonNull;
 
@@ -113,7 +112,7 @@ public class HistoryComment extends Comment{
 
 
     public static String getStateDesc(String state) {
-        if (TextUtils.isEmpty(state)) {
+        if (state == null || state.isEmpty()) {
             return "无";
         }
         switch (state) {

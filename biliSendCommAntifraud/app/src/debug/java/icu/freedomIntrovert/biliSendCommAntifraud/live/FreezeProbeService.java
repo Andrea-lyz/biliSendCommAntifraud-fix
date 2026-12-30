@@ -13,8 +13,6 @@ import android.os.PowerManager;
 import android.os.SystemClock;
 import android.util.Log;
 
-import icu.freedomIntrovert.biliSendCommAntifraud.NotificationService;
-
 /**
  * 测试系统会不会在后台冻结挂着实时通知的前台服务。每秒记一次日志，间隔变大就是被冻结过，不联网。
  * <pre>adb shell su -c "am start -n icu.freedomIntrovert.biliSendCommAntifraud/.live.FreezeProbeService\$Launcher --ei seconds 20"</pre>
@@ -37,7 +35,7 @@ public class FreezeProbeService extends Service {
         int seconds = intent.getIntExtra("seconds", 20);
         boolean notify = intent.getBooleanExtra("notify", false);
         CheckProgress progress = new CheckProgress("测试后台冻结");
-        LiveUpdateNotifier notifier = new LiveUpdateNotifier(this);
+        LiveUpdateNotifier notifier = new LiveUpdateNotifier(this, true);
         startForeground(ID, build(notifier, progress.waiting(seconds * 1000L, false, System.currentTimeMillis())));
         PowerManager.WakeLock wakeLock = getSystemService(PowerManager.class)
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "BiliAntifraud:freeze_probe");
@@ -79,7 +77,7 @@ public class FreezeProbeService extends Service {
     }
 
     private Notification build(LiveUpdateNotifier notifier, LiveUpdate update) {
-        return notifier.builder(NotificationService.CHANNEL_LIVE_PROGRESS, update, null).build();
+        return notifier.progress(update, null).build();
     }
 
     @Override

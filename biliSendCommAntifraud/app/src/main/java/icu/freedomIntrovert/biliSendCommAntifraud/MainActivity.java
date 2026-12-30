@@ -10,7 +10,7 @@ import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
-import icu.freedomIntrovert.biliSendCommAntifraud.live.LiveCommentCheck;
+import icu.freedomIntrovert.biliSendCommAntifraud.live.LiveJob;
 import android.os.Bundle;
 import android.os.PowerManager;
 import android.os.Handler;
@@ -302,7 +302,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     /** 除了本应用的设置，还需要用户在系统设置里允许，所以显示的是实际是否生效 */
     private void initLiveUpdateSwitch() {
         findViewById(R.id.cl_live_update).setVisibility(Build.VERSION.SDK_INT >= 36 ? View.VISIBLE : View.GONE);
-        initConfigSwitch(LiveCommentCheck.isAvailable(context), R.id.cl_live_update, R.id.sw_live_update, (buttonView, isChecked) -> {
+        initConfigSwitch(LiveJob.isAvailable(context), R.id.cl_live_update, R.id.sw_live_update, (buttonView, isChecked) -> {
             config.setLiveUpdateEnable(isChecked);
             if (!isChecked) {
                 return;
@@ -324,7 +324,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     }
 
     private void requestLiveUpdatePermission() {
-        if (!LiveCommentCheck.isAvailable(context) && NotificationService.checkOrRequestNotificationPermission(context)) {
+        if (!LiveJob.isAvailable(context) && NotificationService.checkOrRequestNotificationPermission(context)) {
             Toast.makeText(context, "请开启「流体云显示实时活动」（实时通知）", Toast.LENGTH_LONG).show();
             startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS)
                     .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));

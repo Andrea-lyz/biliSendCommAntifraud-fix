@@ -33,7 +33,7 @@ public class CheckResultActivity extends AppCompatActivity {
 
     /**
      * @param notificationId 打开面板后要收起的通知
-     * @param comment        检查失败时为null
+     * @param comment        没有得出评论状态时为null
      */
     public static Intent newIntent(Context context, int notificationId, CheckReport report, @Nullable HistoryComment comment) {
         Intent intent = new Intent(context, CheckResultActivity.class)
@@ -43,7 +43,8 @@ public class CheckResultActivity extends AppCompatActivity {
                 .putExtra("title", report.title)
                 .putExtra("short_text", report.shortText)
                 .putExtra("message", report.message)
-                .putExtra("icon", report.icon);
+                .putExtra("icon", report.icon)
+                .putExtra("action", report.action.name());
         if (comment != null) {
             //没有开启历史评论记录时数据库里查不到，所以要带上评论信息
             intent.putExtra("oid", comment.commentArea.oid)
@@ -90,7 +91,8 @@ public class CheckResultActivity extends AppCompatActivity {
         getSystemService(NotificationManager.class).cancel(intent.getIntExtra("notification_id", 0));
         CheckReport report = new CheckReport(LiveUpdate.Tone.valueOf(intent.getStringExtra("tone")),
                 intent.getStringExtra("title"), intent.getStringExtra("short_text"),
-                intent.getStringExtra("message"), intent.getIntExtra("icon", 0));
+                intent.getStringExtra("message"), intent.getIntExtra("icon", 0),
+                CheckReport.Action.valueOf(intent.getStringExtra("action")));
         HistoryComment comment = intent.hasExtra("rpid") ? readComment(intent) : null;
         if (comment != null) {
             //通知发出后可能已经监控到新状态
@@ -110,24 +112,30 @@ public class CheckResultActivity extends AppCompatActivity {
 
     private void bindActions(CheckReport report, @Nullable HistoryComment comment) {
         Button primary = findViewById(R.id.btn_primary);
-        Button secondary = findViewById(R.id.btn_secondary);
-        secondary.setVisibility(View.GONE);
-        if (comment == null) {
-            primary.setText(R.string.pending_check_comment_list);
-            primary.setOnClickListener(v -> {
-                startActivity(new Intent(this, PendingCheckCommentsActivity.class));
-                finish();
-            });
-        } else if (report.tone == LiveUpdate.Tone.OK) {
-            primary.setText("监控此评论");
-            primary.setOnClickListener(v -> CommentUtil.toMonitoringComment(this, comment));
-        } else {
-            primary.setText("戒严检查");
-            primary.setOnClickListener(v -> new CheckCommentAreaDialog(this).show(comment));
-            secondary.setVisibility(View.VISIBLE);
-            secondary.setText("更多选项");
-            secondary.setOnClickListener(v -> CommentActionsDialog.show(this, comment));
+        primary.setVisibility(View.VISIBLE);
+        CheckReport.Action action = comment == null ? CheckReport.Action.PENDING_LIST : report.action;
+        switch (action) {
+            case MONITOR:
+                primary.setText("监控此评论");
+                primary.setOnClickListener(v -> CommentUtil.toMonitoringComment(this, comment));
+                break;
+            case CHECK_AREA:
+                primary.setText("戒严检查");
+                primary.setOnClickListener(v -> new CheckCommentAreaDialog(this).show(comment));
+                break;
+            case PENDING_LIST:
+                primary.setText(R.string.pending_check_comment_list);
+                primary.setOnClickListener(v -> {
+                    startActivity(new Intent(this, PendingCheckCommentsActivity.class));
+                    finish();
+                });
+                break;
+            default:
+                primary.setVisibility(View.GONE);
         }
+        View secondary = findViewById(R.id.btn_secondary);
+        secondary.setVisibility(comment == null || report.tone == LiveUpdate.Tone.OK ? View.GONE : View.VISIBLE);
+        secondary.setOnClickListener(v -> CommentActionsDialog.show(this, comment));
     }
 
     private static HistoryComment readComment(Intent intent) {

@@ -11,6 +11,10 @@
             android:name=".live.LiveCheckProbeActivity"
             android:exported="false"
             android:theme="@style/transparent_activity" />
+        <service
+            android:name=".live.HandoverProbeService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
         <!-- 测试系统会不会冻结挂着实时通知的前台服务 -->
         <service
             android:name=".live.FreezeProbeService"

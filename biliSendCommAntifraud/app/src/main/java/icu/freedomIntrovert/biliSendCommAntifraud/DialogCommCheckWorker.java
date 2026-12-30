@@ -1,10 +1,11 @@
 package icu.freedomIntrovert.biliSendCommAntifraud;
 
+import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
-import android.content.Intent;
 import android.util.Log;
+import android.widget.Toast;
 
 import java.util.ArrayList;
 
@@ -14,6 +15,7 @@ import icu.freedomIntrovert.biliSendCommAntifraud.comment.CommentUtil;
 import icu.freedomIntrovert.biliSendCommAntifraud.comment.bean.Comment;
 import icu.freedomIntrovert.biliSendCommAntifraud.comment.bean.CommentArea;
 import icu.freedomIntrovert.biliSendCommAntifraud.comment.bean.HistoryComment;
+import icu.freedomIntrovert.biliSendCommAntifraud.db.StatisticsDBOpenHelper;
 import icu.freedomIntrovert.biliSendCommAntifraud.view.ProgressBarDialog;
 import icu.freedomIntrovert.biliSendCommAntifraud.workerdialog.CheckCommentAreaDialog;
 import icu.freedomIntrovert.biliSendCommAntifraud.workerdialog.CommentActionsDialog;
@@ -40,7 +42,8 @@ public class DialogCommCheckWorker {
 
         dialog.getButton(DialogInterface.BUTTON_POSITIVE).setEnabled(false);
 
-        CommentCheckTask task = new CommentCheckTask(context, comment, needWait, clientCookies, new CommentCheckTask.EventHandler() {
+        CommentCheckTask task = new CommentCheckTask(context, comment,
+                needWait ? CommentCheckTask.WAIT_BY_CONFIG : 0, clientCookies, new CommentCheckTask.EventHandler() {
             String waitMessage = "等待一段时间后检查评论，剩余 %s ms";
 
             @Override
@@ -129,7 +132,9 @@ public class DialogCommCheckWorker {
                 callback.onResult(historyComment);
                 Log.i("BiliAntifraud", "event=check_finished rpid=" + historyComment.rpid
                         + " state=" + historyComment.lastState);
-                if (HistoryComment.STATE_NORMAL.equals(historyComment.lastState)) {
+                if (isHostGone()) {
+                    toastInstead(CheckReport.of(historyComment, false));
+                } else if (HistoryComment.STATE_NORMAL.equals(historyComment.lastState)) {
                     showCommentIsOkResult(historyComment, callback);
                 } else {
                     showCommentBannedResult(historyComment, callback);
@@ -139,23 +144,24 @@ public class DialogCommCheckWorker {
             @Override
             public void onError(Throwable th) {
                 dialog.dismiss();
-                DialogUtil.dialogError(context, th, callback);
+                Log.w("BiliAntifraud", "event=check_failed mode=dialog rpid=" + comment.rpid, th);
+                if (isHostGone()) {
+                    toastInstead(CheckReport.error(th));
+                } else {
+                    DialogUtil.dialogError(context, th, callback);
+                }
             }
         });
 
         task.execute();
 
-        //后台等待
+        //后台等待，等待完自动检查，结论显示在通知上
         dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener(v -> {
             if (NotificationService.checkOrRequestNotificationPermission(context)) {
-                Intent intent = new Intent(context, WaitService.class);
-                System.out.println("剩余时间"+task.getRemainingWaitTime());
-                intent.putExtra("wait_seconds", (int) (task.getRemainingWaitTime() / 1000));
-                intent.putExtra("rpid", comment.rpid);
-                intent.putExtra("comment", comment.comment);
-                intent.putExtra("cookies", clientCookies);
-                context.startService(intent);
                 task.cancelCheck();
+                //服务从待检查列表里取评论，已经在里面的不受影响
+                StatisticsDBOpenHelper.getInstance(context).insertPendingCheckComment(comment);
+                CommentMonitoringService.startCheck(context, comment.rpid, task.getRemainingWaitTime(), clientCookies);
                 dialog.dismiss();
                 callback.onDismiss(dialog);
             }
@@ -192,7 +198,22 @@ public class DialogCommCheckWorker {
         resultDialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(v -> CommentActionsDialog.show(context, comment));
     }
 
+    /** 检查期间用户可能已经离开，这时再弹窗会崩溃，还会中断同一进程里的监控 */
+    private boolean isHostGone() {
+        return context instanceof Activity
+                && (((Activity) context).isFinishing() || ((Activity) context).isDestroyed());
+    }
+
+    /** 结果已经保存到历史记录，或者评论还在待检查列表里 */
+    private void toastInstead(CheckReport report) {
+        Toast.makeText(context.getApplicationContext(), "发评检查结果：" + report.title, Toast.LENGTH_LONG).show();
+    }
+
     private void showFailure(CheckReport report, DialogInterface.OnDismissListener listener) {
+        if (isHostGone()) {
+            toastInstead(report);
+            return;
+        }
         new AlertDialog.Builder(context)
                 .setTitle(report.title)
                 .setMessage(report.message)

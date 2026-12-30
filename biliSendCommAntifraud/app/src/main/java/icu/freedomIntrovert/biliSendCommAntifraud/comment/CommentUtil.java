@@ -4,14 +4,12 @@ import android.annotation.SuppressLint;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
-import android.content.Intent;
 import android.text.TextUtils;
+import android.util.Log;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.Toast;
-
-import androidx.core.content.ContextCompat;
 
 import icu.freedomIntrovert.biliSendCommAntifraud.CommentMonitoringService;
 import icu.freedomIntrovert.biliSendCommAntifraud.Config;
@@ -81,15 +79,14 @@ public class CommentUtil {
         if (!canAutoMonitor(context, historyComment)) {
             return false;
         }
-        startMonitoringService(context, historyComment.rpid, RecheckPolicy.monitorMinutes(historyComment.ageMs()));
-        return true;
-    }
-
-    private static void startMonitoringService(Context context, long rpid, int timeoutMinute) {
-        Intent serviceIntent = new Intent(context, CommentMonitoringService.class);
-        serviceIntent.putExtra("rpid", rpid);
-        serviceIntent.putExtra("timeout", timeoutMinute);
-        ContextCompat.startForegroundService(context, serviceIntent);
+        try {
+            CommentMonitoringService.startMonitor(context, historyComment.rpid, RecheckPolicy.monitorMinutes(historyComment.ageMs()));
+            return true;
+        } catch (IllegalStateException e) {
+            //检查期间切换到了其他应用，系统不允许在后台启动前台服务
+            Log.w("BiliAntifraud", "event=auto_monitor_rejected rpid=" + historyComment.rpid, e);
+            return false;
+        }
     }
 
     @SuppressLint("SetTextI18n")
@@ -111,7 +108,7 @@ public class CommentUtil {
                 editText.setError("请输入时间！");
                 return;
             }
-            startMonitoringService(context, rpid, Integer.parseInt(input));
+            CommentMonitoringService.startMonitor(context, rpid, Integer.parseInt(input));
             Toast.makeText(context, "监控已开始，状态改变时通知您，下拉通知栏可查看进度", Toast.LENGTH_SHORT).show();
             dialog.dismiss();
         });

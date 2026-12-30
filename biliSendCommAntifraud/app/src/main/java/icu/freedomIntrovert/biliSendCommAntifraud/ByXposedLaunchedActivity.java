@@ -14,11 +14,12 @@ import androidx.appcompat.app.AppCompatActivity;
 import java.util.ArrayList;
 import java.util.Date;
 
+import icu.freedomIntrovert.biliSendCommAntifraud.async.commentcheck.CommentCheckTask;
 import icu.freedomIntrovert.biliSendCommAntifraud.comment.bean.Comment;
 import icu.freedomIntrovert.biliSendCommAntifraud.comment.bean.CommentArea;
 import icu.freedomIntrovert.biliSendCommAntifraud.comment.bean.HistoryComment;
 import icu.freedomIntrovert.biliSendCommAntifraud.db.StatisticsDBOpenHelper;
-import icu.freedomIntrovert.biliSendCommAntifraud.live.LiveCommentCheck;
+import icu.freedomIntrovert.biliSendCommAntifraud.live.LiveJob;
 import icu.freedomIntrovert.biliSendCommAntifraud.xposed.hooks.Utils;
 
 public class ByXposedLaunchedActivity extends AppCompatActivity {
@@ -35,7 +36,7 @@ public class ByXposedLaunchedActivity extends AppCompatActivity {
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         //清单里的主题是全透明的，在后台检查时直接关闭，不会闪一下。只有弹窗才需要对话框主题
-        boolean checkInBackground = LiveCommentCheck.isAvailable(this);
+        boolean checkInBackground = LiveJob.isAvailable(this);
         if (!checkInBackground) {
             setTheme(R.style.dialog_activity);
         }
@@ -88,7 +89,8 @@ public class ByXposedLaunchedActivity extends AppCompatActivity {
 
     private void startCheck(Comment comment, boolean needWait, ArrayList<String> clientCookies) {
         if (checkInBackground) {
-            CommentMonitoringService.startCheck(context, comment.rpid, needWait, clientCookies);
+            CommentMonitoringService.startCheck(context, comment.rpid,
+                    needWait ? CommentCheckTask.WAIT_BY_CONFIG : 0, clientCookies);
             //必须关闭：自己在前台时，系统不会显示自己的流体云
             finish();
             overridePendingTransition(0, 0);

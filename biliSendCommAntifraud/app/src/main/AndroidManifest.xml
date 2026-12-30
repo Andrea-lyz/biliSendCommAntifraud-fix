@@ -33,10 +33,6 @@
             android:exported="false"
             android:label="待检查评论列表" />
 
-        <service
-            android:name=".WaitService"
-            android:foregroundServiceType="dataSync" />
-
         <activity
             android:name=".HistoryCommentActivity"
             android:exported="true"
@@ -95,8 +91,6 @@
         <service
             android:name=".CommentMonitoringService"
             android:foregroundServiceType="dataSync"/>
-
-        <receiver android:name=".CancelMonitorReceiver" />
 
         <receiver
             android:name=".live.LiveNotificationReceiver"

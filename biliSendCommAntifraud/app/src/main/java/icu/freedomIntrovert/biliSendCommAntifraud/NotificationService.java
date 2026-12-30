@@ -47,7 +47,7 @@ public class NotificationService {
                     "后台任务结果",
                     NotificationManager.IMPORTANCE_HIGH
             );
-            channel.setDescription("等待完毕、评论监控到状态改变等");
+            channel.setDescription("评论的检查结果、监控到状态改变等");
             channel.enableVibration(true);
 
             notificationManager.createNotificationChannel(channel);

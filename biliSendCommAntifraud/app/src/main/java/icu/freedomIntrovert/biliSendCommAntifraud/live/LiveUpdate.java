@@ -4,6 +4,8 @@ package icu.freedomIntrovert.biliSendCommAntifraud.live;
 public final class LiveUpdate {
     /** 进度条总长 */
     public static final int MAX_PROGRESS = 100;
+    /** 进度条不分段 */
+    static final int[] SINGLE_SEGMENT = {MAX_PROGRESS};
 
     public enum Tone {
         /** 进行中 */
@@ -25,23 +27,26 @@ public final class LiveUpdate {
     public final String shortText;
     /** 倒计时结束的时刻（毫秒时间戳），0为没有倒计时 */
     public final long countdownTo;
+    /** 进度条各段的长度，合计为 {@link #MAX_PROGRESS} */
+    public final int[] segments;
     public final int progress;
     /** 是否可以取消 */
     public final boolean cancelable;
 
     LiveUpdate(Tone tone, String title, String text, String shortText, long countdownTo,
-               int progress, boolean cancelable) {
+               int[] segments, int progress, boolean cancelable) {
         this.tone = tone;
         this.title = title;
         this.text = text;
         this.shortText = shortText;
         this.countdownTo = countdownTo;
+        this.segments = segments;
         this.progress = Math.max(0, Math.min(MAX_PROGRESS, progress));
         this.cancelable = cancelable;
     }
 
     /** 已有结论，进度条走满 */
     public static LiveUpdate finished(Tone tone, String title, String text, String shortText) {
-        return new LiveUpdate(tone, title, text, shortText, 0, MAX_PROGRESS, false);
+        return new LiveUpdate(tone, title, text, shortText, 0, SINGLE_SEGMENT, MAX_PROGRESS, false);
     }
 }

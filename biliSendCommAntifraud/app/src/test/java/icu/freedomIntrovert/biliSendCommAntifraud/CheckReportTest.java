@@ -46,13 +46,46 @@ public class CheckReportTest {
         assertTrue(CheckReport.of(comment(HistoryComment.STATE_DELETED, 0, 7), false).message.contains("楼中楼"));
     }
 
+    @Test public void monitoringSaysWhatChanged() {
+        HistoryComment normal = comment(HistoryComment.STATE_NORMAL, 120_000, 0);
+        CheckReport published = CheckReport.changed(normal, true, 2);
+        assertEquals(LiveUpdate.Tone.OK, published.tone);
+        assertEquals("评论已公开", published.title);
+        assertTrue(published.message, published.message.contains("约2分钟"));
+        assertEquals("评论恢复正常了", CheckReport.changed(normal, false, 2).title);
+
+        CheckReport banned = CheckReport.changed(comment(HistoryComment.STATE_SHADOW_BAN, SETTLED, 0), true, 30);
+        assertEquals(LiveUpdate.Tone.BAD, banned.tone);
+        assertEquals("评论仅自己可见", banned.title);
+        assertEquals(CheckReport.Action.CHECK_AREA, banned.action);
+    }
+
+    @Test public void monitoringWithoutChangeIsNotAlarming() {
+        CheckReport report = CheckReport.notChanged(comment(HistoryComment.STATE_SHADOW_BAN, SETTLED, 0), 30);
+        assertEquals(LiveUpdate.Tone.PENDING, report.tone);
+        assertEquals(CheckReport.Action.MONITOR, report.action);
+        assertTrue(report.message, report.message.contains("仅自己可见"));
+    }
+
+    /** A failed check stays in the pending list, a stopped monitor does not. */
+    @Test public void failuresSuggestWhereToContinue() {
+        assertEquals(CheckReport.Action.PENDING_LIST, CheckReport.error(new IOException()).action);
+        CheckReport stopped = CheckReport.monitorStopped(CheckReport.error(new IOException()));
+        assertEquals(CheckReport.Action.MONITOR, stopped.action);
+        assertEquals("监控已停止：网络错误", stopped.title);
+    }
+
     @Test public void failuresAreClassifiedAndFitTheCapsule() {
         assertEquals("网络错误", CheckReport.error(new IOException("timeout")).title);
         assertEquals("发生错误", CheckReport.error(new IllegalStateException()).title);
         CheckReport[] all = {report(HistoryComment.STATE_NORMAL, 0), report(HistoryComment.STATE_SHADOW_BAN, 0),
                 report(HistoryComment.STATE_DELETED, 0), report(HistoryComment.STATE_INVISIBLE, 0),
                 report(HistoryComment.STATE_UNDER_REVIEW, 0), report(HistoryComment.STATE_UNDER_REVIEW, SETTLED),
-                CheckReport.accountNotFound(1), CheckReport.clientCookieInvalid()};
+                CheckReport.accountNotFound(1), CheckReport.clientCookieInvalid(),
+                CheckReport.notChanged(comment(HistoryComment.STATE_SHADOW_BAN, 0, 0), 30),
+                CheckReport.areaDead(comment(HistoryComment.STATE_SHADOW_BAN, 0, 0)),
+                CheckReport.rootDead(comment(HistoryComment.STATE_SHADOW_BAN, 0, 7)),
+                CheckReport.monitorStopped(CheckReport.accountNotFound(1))};
         for (CheckReport report : all) {
             assertTrue(report.shortText, report.shortText.length() <= 4);
         }

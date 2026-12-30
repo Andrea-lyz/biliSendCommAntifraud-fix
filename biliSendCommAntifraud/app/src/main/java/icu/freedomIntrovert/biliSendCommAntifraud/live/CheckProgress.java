@@ -44,7 +44,7 @@ public final class CheckProgress {
     public LiveUpdate waited(long elapsedMs) {
         long elapsed = Math.max(0, Math.min(waitTotalMs, elapsedMs));
         reached = waitTotalMs <= 0 ? waitTo : (int) (waitFrom + (waitTo - waitFrom) * elapsed / waitTotalMs);
-        return new LiveUpdate(LiveUpdate.Tone.RUNNING, waitTitle, comment, null, waitEndsAt, reached, true);
+        return new LiveUpdate(LiveUpdate.Tone.RUNNING, waitTitle, comment, null, waitEndsAt, SEGMENTS, reached, true);
     }
 
     public LiveUpdate savingPictures(int total, int index) {
@@ -72,6 +72,6 @@ public final class CheckProgress {
 
     private LiveUpdate running(String title, String shortText, int progress) {
         reached = Math.max(reached, progress);
-        return new LiveUpdate(LiveUpdate.Tone.RUNNING, title, comment, shortText, 0, reached, false);
+        return new LiveUpdate(LiveUpdate.Tone.RUNNING, title, comment, shortText, 0, SEGMENTS, reached, false);
     }
 }

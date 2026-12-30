@@ -22,16 +22,19 @@ import icu.freedomIntrovert.biliSendCommAntifraud.comment.bean.HistoryComment;
 import icu.freedomIntrovert.biliSendCommAntifraud.picturestorage.PictureStorage;
 
 public class CommentCheckTask extends CommentOperateTask<CommentCheckTask.EventHandler> {
-    private final boolean needWait;
+    /** 按设置里的时长等待 */
+    public static final long WAIT_BY_CONFIG = -1;
+    private final long waitMs;
     private final ArrayList<String> clientCookies;
-    private boolean check = true;
+    private volatile boolean check = true;
     private final Context context;
-    private long remainingWaitTime = 0;
+    private volatile long remainingWaitTime = 0;
     private final Comment comment;
 
-    public CommentCheckTask(Context context, Comment comment, boolean needWait, ArrayList<String> clientCookies, EventHandler handle) {
+    /** @param waitMs 检查前等待多久，0为不等待，或者 {@link #WAIT_BY_CONFIG} */
+    public CommentCheckTask(Context context, Comment comment, long waitMs, ArrayList<String> clientCookies, EventHandler handle) {
         super(handle, context);
-        this.needWait = needWait;
+        this.waitMs = waitMs;
         this.clientCookies = clientCookies;
         this.context = context;
         this.comment = comment;
@@ -90,7 +93,12 @@ public class CommentCheckTask extends CommentOperateTask<CommentCheckTask.EventH
 
         //等待一段时间后检查评
 
-        if (needWait) {
+        if (waitMs > 0) {
+            handler.onStartWait(waitMs);
+            if (!waitFor(waitMs, handler)) {
+                return;
+            }
+        } else if (waitMs == WAIT_BY_CONFIG) {
             long commWaitTime = config.getWaitTime();
             long picWaitTime = config.getWaitTimeByHasPictures();
             long totalWaitTime;
