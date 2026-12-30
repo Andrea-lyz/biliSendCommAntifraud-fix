@@ -153,7 +153,7 @@ public final class LiveCommentCheck extends LiveJob implements CommentCheckTask.
         if (!isFinished()) {
             Log.i("BiliAntifraud", "event=check_canceled mode=live rpid=" + rpid);
             Toast.makeText(context, "已取消，可在待检查评论列表继续检查", Toast.LENGTH_SHORT).show();
-            finishCanceled();
+            finishQuietly();
         }
     }
 

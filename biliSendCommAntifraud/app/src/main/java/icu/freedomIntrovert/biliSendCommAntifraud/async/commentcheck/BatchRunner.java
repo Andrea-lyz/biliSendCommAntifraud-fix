@@ -9,14 +9,18 @@ import icu.freedomIntrovert.biliSendCommAntifraud.okretro.ResponseNullException;
 
 /**
  * 逐条执行批量任务，每条之间间隔一段时间。被B站风控拦截时暂停，然后从中断的那条继续，而不是整批中止。
+ * 偶尔断网时也会重试，因为应用在后台时可能被系统短暂冻结，正在进行的请求会超时。
  */
 final class BatchRunner {
     /** 同一条连续被拦截时，每次暂停的时长。用完仍被拦截则放弃。实测3分钟后仍被拦截，5分钟内解除 */
     static final long[] PAUSES_MS = {300_000, 300_000, 600_000};
     private static final long TICK_MS = 1_000;
+    /** 同一条连续几次网络错误才放弃 */
+    static final int MAX_NETWORK_FAILURES = 3;
+    static final long NETWORK_RETRY_MS = 5_000;
 
     interface Item {
-        /** 被风控拦截后会对同一条再次调用 */
+        /** 被风控拦截或断网后会对同一条再次调用 */
         void run(int index) throws Throwable;
     }
 
@@ -35,12 +39,19 @@ final class BatchRunner {
 
     static void run(int count, long intervalMs, Item item, Waiter waiter, Listener listener) throws Throwable {
         int blockedTimes = 0;
+        int networkFailures = 0;
         for (int index = 0; index < count; ) {
             try {
                 item.run(index);
             } catch (Exception e) {
                 if (!isRiskControl(e)) {
-                    throw e;
+                    if (!(e instanceof IOException) || ++networkFailures == MAX_NETWORK_FAILURES) {
+                        throw e;
+                    }
+                    if (!waiter.await(NETWORK_RETRY_MS)) {
+                        return;
+                    }
+                    continue;
                 }
                 if (blockedTimes == PAUSES_MS.length) {
                     throw new IOException("多次暂停后仍被B站风控拦截，已停止。前" + index
@@ -54,6 +65,7 @@ final class BatchRunner {
                 continue;
             }
             blockedTimes = 0;
+            networkFailures = 0;
             index++;
             if (index < count && !waiter.await(intervalMs)) {
                 return;

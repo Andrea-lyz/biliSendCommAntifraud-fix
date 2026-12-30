@@ -123,7 +123,7 @@ public class ReviewCommentStatusTask extends CommentOperateTask<ReviewCommentSta
         if (account == null) {
             account = accountManger.getAccount(historyComment.uid);
         }
-        //被风控拦截后重试的还是同一条
+        //被风控拦截或断网后重试的还是同一条
         if (index != lastStartedIndex) {
             lastStartedIndex = index;
             handler.onStartCheck(historyComment, index);

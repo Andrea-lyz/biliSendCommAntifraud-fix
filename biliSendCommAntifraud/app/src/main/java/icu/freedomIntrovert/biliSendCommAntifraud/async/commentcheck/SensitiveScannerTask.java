@@ -138,7 +138,7 @@ public class SensitiveScannerTask extends CommentOperateTask<SensitiveScannerTas
             }
         }
 
-        int max = (int) (Math.log((double) commentText.length() / 4) / Math.log(2));//根据换底公式，logx(y)=lgy/lgx-
+        int max = estimateSteps(commentText.length());
         int currProg = 1;
         Log.i("comment.length", String.valueOf(commentText.length()));
         Log.i("max:", String.valueOf(max));
@@ -168,6 +168,11 @@ public class SensitiveScannerTask extends CommentOperateTask<SensitiveScannerTas
             deleteForwardedDynamicIfNeed(handler, commentArea.sourceId);
         }
         handler.onScanComplete();
+    }
+
+    /** 大约要发送几条测试评论 */
+    public static int estimateSteps(int commentLength) {
+        return (int) (Math.log((double) commentLength / 4) / Math.log(2));//根据换底公式，logx(y)=lgy/lgx-
     }
 
     /** 结果不明确时继续二分只会得到错误的位置，直接中止且不保存结果 */

@@ -98,6 +98,20 @@ public class BatchRunnerTest {
         assertEquals(Arrays.asList(0, 1), done);
     }
 
+    /** The app may be frozen for a while in the background, and the request in flight times out. */
+    @Test public void networkFailureIsRetried() throws Throwable {
+        run(3, 3_000, 1, 10_000, new IOException("timeout"));
+        assertEquals(Arrays.asList("0@0", "1@3", "1@8", "1@13", "2@16"), calls);
+        assertEquals(Arrays.asList(0, 1, 2), done);
+        assertTrue("not a risk control pause", events.isEmpty());
+    }
+
+    @Test public void lastingNetworkFailureIsReported() {
+        IOException offline = new IOException("offline");
+        assertSame(offline, assertThrows(IOException.class, () -> run(3, 3_000, 1, Long.MAX_VALUE, offline)));
+        assertEquals(1 + BatchRunner.MAX_NETWORK_FAILURES, calls.size());
+    }
+
     @Test public void otherErrorsAreReportedAtOnce() {
         BiliBiliApiException other = api(-404);
         assertSame(other, assertThrows(BiliBiliApiException.class, () -> run(3, 3_000, 1, Long.MAX_VALUE, other)));

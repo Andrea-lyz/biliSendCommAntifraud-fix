@@ -2,7 +2,6 @@ package icu.freedomIntrovert.biliSendCommAntifraud.live;
 
 import android.app.PendingIntent;
 import android.content.Context;
-import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
@@ -51,7 +50,7 @@ public final class LiveMonitor extends LiveJob implements CommentMonitoringTask.
     public void cancel() {
         Log.i("BiliAntifraud", "event=monitor_canceled rpid=" + rpid);
         task.cancel();
-        finishCanceled();
+        finishQuietly();
     }
 
     @Override
@@ -61,12 +60,7 @@ public final class LiveMonitor extends LiveJob implements CommentMonitoringTask.
 
     @Override
     protected PendingIntent openProgress() {
-        Intent intent = new Intent(context, HistoryCommentActivity.class)
-                .setAction(Intent.ACTION_VIEW)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                //历史记录定位评论（搜索）
-                .putExtra("search", "[rpid]:" + rpid);
-        return PendingIntent.getActivity(context, notificationId, intent,
+        return PendingIntent.getActivity(context, notificationId, HistoryCommentActivity.newIntent(context, rpid),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
@@ -119,7 +113,7 @@ public final class LiveMonitor extends LiveJob implements CommentMonitoringTask.
     @Override
     public void onComplete() {
         //取消时已经结束过了
-        finishCanceled();
+        finishQuietly();
     }
 
     private void finish(CheckReport report, HistoryComment comment) {

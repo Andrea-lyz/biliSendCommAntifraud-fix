@@ -4,6 +4,7 @@ import android.app.Notification;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
+import android.content.Intent;
 
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
@@ -53,13 +54,15 @@ public abstract class LiveJob {
     public final int notificationId;
     public final long rpid;
     protected final Context context;
-    protected final Host host;
+    /** 应用内的任务在服务启动前为null */
+    @Nullable
+    protected Host host;
     private final boolean live;
     private final LiveUpdateNotifier notifier;
     private Notification notification;
     private boolean finished = false;
 
-    protected LiveJob(Context context, long rpid, int notificationId, Host host) {
+    protected LiveJob(Context context, long rpid, int notificationId, @Nullable Host host) {
         this.context = context;
         this.rpid = rpid;
         this.notificationId = notificationId;
@@ -89,6 +92,15 @@ public abstract class LiveJob {
         return null;
     }
 
+    /** 点击结论时打开的页面 */
+    protected Intent openResult(int notificationId, CheckReport report, @Nullable HistoryComment comment) {
+        return CheckResultActivity.newIntent(context, notificationId, report, comment);
+    }
+
+    /** 结论已经发出 */
+    protected void onResultPosted(int... notificationIds) {
+    }
+
     /** 当前进度的通知 */
     public final Notification getNotification() {
         return notification;
@@ -113,7 +125,9 @@ public abstract class LiveJob {
     protected final void show(LiveUpdate update) {
         if (!finished) {
             prepare(update);
-            host.onProgress(this);
+            if (host != null) {
+                host.onProgress(this);
+            }
         }
     }
 
@@ -122,10 +136,13 @@ public abstract class LiveJob {
         finished = true;
     }
 
-    protected final void finishCanceled() {
+    /** 结束并移除进度通知，不发结论 */
+    protected final void finishQuietly() {
         if (!finished) {
             finished = true;
-            host.onFinished(this);
+            if (host != null) {
+                host.onFinished(this);
+            }
         }
     }
 
@@ -142,8 +159,7 @@ public abstract class LiveJob {
         //打开详情时要收起的通知，流体云上的那条会自己消失
         int keptId = live && alert == Alert.BRIEF_AND_KEEP
                 ? NotificationService.getInstance(context).createNewId() : resultId;
-        PendingIntent open = PendingIntent.getActivity(context, keptId,
-                CheckResultActivity.newIntent(context, keptId, report, comment),
+        PendingIntent open = PendingIntent.getActivity(context, keptId, openResult(keptId, report, comment),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         if (live) {
             manager.notify(resultId, alert == Alert.STAY
@@ -153,6 +169,9 @@ public abstract class LiveJob {
         if (!live || keptId != resultId) {
             manager.notify(keptId, notifier.plainResult(update, open));
         }
-        host.onFinished(this);
+        onResultPosted(resultId, keptId);
+        if (host != null) {
+            host.onFinished(this);
+        }
     }
 }

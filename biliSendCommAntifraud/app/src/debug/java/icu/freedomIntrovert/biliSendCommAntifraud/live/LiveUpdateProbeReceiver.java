@@ -13,7 +13,7 @@ import icu.freedomIntrovert.biliSendCommAntifraud.MainActivity;
 /**
  * 用示例数据发一条实时通知，查看它在当前系统上的样子：
  * <pre>adb shell su -c "am broadcast -n icu.freedomIntrovert.biliSendCommAntifraud/.live.LiveUpdateProbeReceiver --es stage wait"</pre>
- * stage: wait / checking / recheck / judging / monitor_start / monitor / ok / bad / clear<br>
+ * stage: wait / checking / recheck / judging / monitor_start / monitor / batch / batch_paused / ok / bad / clear<br>
  * plain: 为true则按普通通知显示
  */
 public class LiveUpdateProbeReceiver extends BroadcastReceiver {
@@ -46,6 +46,12 @@ public class LiveUpdateProbeReceiver extends BroadcastReceiver {
                 break;
             case "monitor":
                 update = new MonitorProgress(text, true, 30, now - 5 * 60_000).checked(now);
+                break;
+            case "batch":
+                update = new BatchProgress(20).checking(2, text);
+                break;
+            case "batch_paused":
+                update = new BatchProgress(20).paused(2, 300, now);
                 break;
             case "ok":
                 update = LiveUpdate.finished(LiveUpdate.Tone.OK, "评论正常显示", "“示例评论”", "正常");

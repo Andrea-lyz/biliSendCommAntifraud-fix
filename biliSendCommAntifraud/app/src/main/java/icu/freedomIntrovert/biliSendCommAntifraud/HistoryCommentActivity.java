@@ -52,6 +52,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
@@ -66,6 +67,8 @@ import icu.freedomIntrovert.biliSendCommAntifraud.db.StatisticsDBOpenHelper;
 import icu.freedomIntrovert.biliSendCommAntifraud.docmenthelper.ActivityResult;
 import icu.freedomIntrovert.biliSendCommAntifraud.docmenthelper.ActivityResultCallbackForSaveDoc;
 import icu.freedomIntrovert.biliSendCommAntifraud.docmenthelper.ActivityResultForFile;
+import icu.freedomIntrovert.biliSendCommAntifraud.live.BatchProgress;
+import icu.freedomIntrovert.biliSendCommAntifraud.live.LiveTask;
 import icu.freedomIntrovert.biliSendCommAntifraud.picturestorage.PictureStorage;
 
 public class HistoryCommentActivity extends AppCompatActivity {
@@ -82,6 +85,14 @@ public class HistoryCommentActivity extends AppCompatActivity {
     public ActivityResultLauncher<Intent> exportLauncher;
     public CommentManipulator commentManipulator;
     public String search;
+
+    /** @param rpid 要定位的评论，0为全部 */
+    public static Intent newIntent(Context context, long rpid) {
+        Intent intent = new Intent(context, HistoryCommentActivity.class)
+                .setAction(Intent.ACTION_VIEW)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        return rpid == 0 ? intent : intent.putExtra("search", "[rpid]:" + rpid);
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -423,7 +434,6 @@ public class HistoryCommentActivity extends AppCompatActivity {
     }
 
     private void batchCheck(List<HistoryComment> pendingCheckComments,long interval) {
-        System.out.println(pendingCheckComments);
         if (pendingCheckComments.isEmpty()) {
             Toast.makeText(context, "没有要检查的评论", Toast.LENGTH_SHORT).show();
             return;
@@ -443,28 +453,47 @@ public class HistoryCommentActivity extends AppCompatActivity {
                 .setPositiveButton("取消", null)
                 .show();
 
+        //复查时会直接修改评论的状态
+        String[] oldStates = new String[pendingCheckComments.size()];
+        for (int i = 0; i < oldStates.length; i++) {
+            oldStates[i] = pendingCheckComments.get(i).lastState;
+        }
+        BatchProgress progress = new BatchProgress(oldStates.length);
+        TaskReports.BatchResult result = new TaskReports.BatchResult();
+        AtomicReference<LiveTask> live = new AtomicReference<>();
+
         ReviewCommentStatusTask task = new ReviewCommentStatusTask(context, pendingCheckComments.toArray(new HistoryComment[]{}), null,interval, new ReviewCommentStatusTask.EventHandler() {
 
             @Override
             public void onCookieFailed(Account account) {
+                fail(CheckReport.accountCookieExpired(account.uname, account.uid));
                 dialog.dismiss();
+                if (!DialogUtil.canShow(context)) {
+                    return;
+                }
                 DialogUtil.dialogMessage(context, "错误", String.format("账号：%s(%s)的cookie已失效！", account.uname, account.uid));
             }
 
             @Override
             public void onNoAccount(long uid) {
+                fail(CheckReport.accountNotFound(uid));
                 dialog.dismiss();
+                if (!DialogUtil.canShow(context)) {
+                    return;
+                }
                 DialogUtil.dialogMessage(context, "错误", "没有对应UID：" + uid + " 的账号");
             }
 
             @Override
             public void onAreaDead(HistoryComment historyComment, int index) {
+                result.unavailable();
                 adapter.overCheckComment("评论区失效");
                 recyclerView.scrollToPosition(adapter.getItemCount());
             }
 
             @Override
             public void onRootCommentFailed(HistoryComment historyComment, int index) {
+                result.unavailable();
                 adapter.overCheckComment("根评论失效");
                 recyclerView.scrollToPosition(adapter.getItemCount());
             }
@@ -473,6 +502,7 @@ public class HistoryCommentActivity extends AppCompatActivity {
             public void onStartCheck(HistoryComment checkingComment, int index) {
                 adapter.setCheckingComment(checkingComment);
                 showProgress(index);
+                live.get().update(progress.checking(index, checkingComment.omitCommentText(60)));
             }
 
             private void showProgress(int index) {
@@ -483,38 +513,56 @@ public class HistoryCommentActivity extends AppCompatActivity {
             public void onRiskControlPause(int index, int remainingSeconds) {
                 dialog.setTitle(String.format(Locale.getDefault(), "被B站风控拦截，%d:%02d后从第%d条继续",
                         remainingSeconds / 60, remainingSeconds % 60, index + 1));
+                live.get().update(progress.paused(index, remainingSeconds, System.currentTimeMillis()));
             }
 
             @Override
             public void onRiskControlResume(int index) {
                 showProgress(index);
+                live.get().update(progress.checking(index, pendingCheckComments.get(index).omitCommentText(60)));
             }
 
             @Override
             public void onCheckResult(HistoryComment historyComment, int index) {
+                result.checked(oldStates[index], historyComment.lastState);
                 adapter.overCheckComment(historyComment.lastState);
                 recyclerView.scrollToPosition(adapter.getItemCount());
             }
 
             @Override
             public void onError(Throwable th) {
+                fail(CheckReport.error(th));
                 dialog.dismiss();
                 reloadData(null);
-                DialogUtil.dialogError(context, th);
+                if (DialogUtil.canShow(context)) {
+                    DialogUtil.dialogError(context, th);
+                }
             }
 
             @Override
             public void onComplete() {
-                dialog.setTitle(pendingCheckComments.size() + "条评论已检查完毕");
+                boolean finished = result.count() == oldStates.length;
+                dialog.setTitle(finished ? oldStates.length + "条评论已检查完毕"
+                        : "已停止，检查了" + result.count() + "/" + oldStates.length + "条");
                 reloadData(null);
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE).setText("关闭");
+                if (finished) {
+                    live.get().finish(result.report());
+                } else {
+                    live.get().close();
+                }
+            }
+
+            private void fail(CheckReport cause) {
+                live.get().finish(TaskReports.failed("批量复查", cause));
             }
         });
+        live.set(LiveTask.start(context, 0, progress.preparing(), task::breakRun));
         task.execute();
 
         Button button = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
         button.setOnClickListener(v -> {
-            task.breakRun();
+            live.get().cancel();
             dialog.dismiss();
         });
     }
@@ -673,7 +721,8 @@ public class HistoryCommentActivity extends AppCompatActivity {
         FragmentManager fragmentManager = getSupportFragmentManager();
         FragmentTransaction fragmentTransaction = fragmentManager.beginTransaction();
         fragmentTransaction.replace(R.id.frame, fragment);
-        fragmentTransaction.commit();
+        //批量复查可能在切到其他应用后才结束，这时commit()会崩溃。界面重建时会重新加载，不怕丢失
+        fragmentTransaction.commitAllowingStateLoss();
     }
 
     public static List<HistoryComment> filterCommentsWithinRange

@@ -1,6 +1,5 @@
 package icu.freedomIntrovert.biliSendCommAntifraud;
 
-import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
@@ -200,8 +199,7 @@ public class DialogCommCheckWorker {
 
     /** 检查期间用户可能已经离开，这时再弹窗会崩溃，还会中断同一进程里的监控 */
     private boolean isHostGone() {
-        return context instanceof Activity
-                && (((Activity) context).isFinishing() || ((Activity) context).isDestroyed());
+        return !DialogUtil.canShow(context);
     }
 
     /** 结果已经保存到历史记录，或者评论还在待检查列表里 */

@@ -5,12 +5,14 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.os.IBinder;
+import android.util.Log;
 import android.widget.Toast;
 
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -23,15 +25,20 @@ import icu.freedomIntrovert.biliSendCommAntifraud.db.StatisticsDBOpenHelper;
 import icu.freedomIntrovert.biliSendCommAntifraud.live.LiveCommentCheck;
 import icu.freedomIntrovert.biliSendCommAntifraud.live.LiveJob;
 import icu.freedomIntrovert.biliSendCommAntifraud.live.LiveMonitor;
+import icu.freedomIntrovert.biliSendCommAntifraud.live.LiveTask;
 
 /**
- * 检查和监控评论的前台服务，每个任务一条通知。
- * 两者在同一个服务里，因为检查完还没公开的评论要转为监控，而应用在后台时不能再启动新的前台服务
+ * 检查和监控评论的前台服务，每个任务一条通知。应用内的长任务也由它显示通知。
+ * 检查和监控在同一个服务里，因为检查完还没公开的评论要转为监控，而应用在后台时不能再启动新的前台服务
  */
 public class CommentMonitoringService extends Service implements LiveJob.Host {
     private static final String ACTION_CHECK = "check";
     private static final String ACTION_MONITOR = "monitor";
+    private static final String ACTION_TASK = "task";
     private static final String ACTION_CANCEL = "cancel";
+
+    /** 等服务启动后接管的应用内任务，键为通知ID，只在主线程使用 */
+    private static final Map<Integer, LiveTask> startingTasks = new HashMap<>();
 
     private NotificationManager notificationManager;
     private NotificationService notificationService;
@@ -62,6 +69,19 @@ public class CommentMonitoringService extends Service implements LiveJob.Host {
                 .putExtra("timeout", minutes));
     }
 
+    /** 为应用内的任务显示通知。启动不了时任务照样在页面上进行，只是离开后看不到进度 */
+    public static void startTask(Context context, LiveTask task) {
+        startingTasks.put(task.notificationId, task);
+        try {
+            ContextCompat.startForegroundService(context, new Intent(context, CommentMonitoringService.class)
+                    .setAction(ACTION_TASK)
+                    .putExtra("notification_id", task.notificationId));
+        } catch (IllegalStateException e) {
+            startingTasks.remove(task.notificationId);
+            Log.w("BiliAntifraud", "event=task_notification_rejected", e);
+        }
+    }
+
     public static Intent cancelIntent(Context context, int notificationId) {
         return new Intent(context, CommentMonitoringService.class)
                 .setAction(ACTION_CANCEL)
@@ -87,6 +107,12 @@ public class CommentMonitoringService extends Service implements LiveJob.Host {
             ensureForegroundOnce();
         } else if (ACTION_MONITOR.equals(action)) {
             monitor(intent.getLongExtra("rpid", 0), Math.max(1, intent.getIntExtra("timeout", 30)));
+            ensureForegroundOnce();
+        } else if (ACTION_TASK.equals(action)) {
+            LiveTask task = startingTasks.remove(intent.getIntExtra("notification_id", 0));
+            if (task != null && task.attach(this)) {
+                add(task);
+            }
             ensureForegroundOnce();
         }
         updateForeground();

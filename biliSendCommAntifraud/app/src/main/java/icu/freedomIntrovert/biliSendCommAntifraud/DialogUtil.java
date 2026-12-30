@@ -1,5 +1,6 @@
 package icu.freedomIntrovert.biliSendCommAntifraud;
 
+import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.Dialog;
 import android.app.ProgressDialog;
@@ -13,6 +14,12 @@ import icu.freedomIntrovert.biliSendCommAntifraud.async.BiliBiliApiException;
 public class DialogUtil {
     public static Dialog dialogMessage(Context context, String title, String message) {
         return dialogMessage(context, title, message, null);
+    }
+
+    /** 任务结束时页面可能已经关闭，这时再弹窗会崩溃 */
+    public static boolean canShow(Context context) {
+        return !(context instanceof Activity
+                && (((Activity) context).isFinishing() || ((Activity) context).isDestroyed()));
     }
 
     public static Dialog dialogMessage(Context context, String title, String message, DialogInterface.OnDismissListener onClose) {

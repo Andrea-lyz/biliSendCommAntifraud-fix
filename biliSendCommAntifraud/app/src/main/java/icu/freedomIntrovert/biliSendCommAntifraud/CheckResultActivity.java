@@ -113,8 +113,7 @@ public class CheckResultActivity extends AppCompatActivity {
     private void bindActions(CheckReport report, @Nullable HistoryComment comment) {
         Button primary = findViewById(R.id.btn_primary);
         primary.setVisibility(View.VISIBLE);
-        CheckReport.Action action = comment == null ? CheckReport.Action.PENDING_LIST : report.action;
-        switch (action) {
+        switch (report.action) {
             case MONITOR:
                 primary.setText("监控此评论");
                 primary.setOnClickListener(v -> CommentUtil.toMonitoringComment(this, comment));
@@ -127,6 +126,13 @@ public class CheckResultActivity extends AppCompatActivity {
                 primary.setText(R.string.pending_check_comment_list);
                 primary.setOnClickListener(v -> {
                     startActivity(new Intent(this, PendingCheckCommentsActivity.class));
+                    finish();
+                });
+                break;
+            case HISTORY:
+                primary.setText("查看历史记录");
+                primary.setOnClickListener(v -> {
+                    startActivity(HistoryCommentActivity.newIntent(this, getIntent().getLongExtra("history_rpid", 0)));
                     finish();
                 });
                 break;

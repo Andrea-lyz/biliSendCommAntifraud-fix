@@ -20,6 +20,8 @@ public final class CheckReport {
         CHECK_AREA,
         /** 检查没有完成，去待检查列表 */
         PENDING_LIST,
+        /** 去历史记录查看，由结果面板的打开者指定是哪条评论 */
+        HISTORY,
         NONE
     }
 
