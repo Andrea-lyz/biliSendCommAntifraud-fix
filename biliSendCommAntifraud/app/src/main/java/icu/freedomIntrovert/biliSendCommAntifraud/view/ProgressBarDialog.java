@@ -1,12 +1,14 @@
 package icu.freedomIntrovert.biliSendCommAntifraud.view;
 
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.view.View;
 import android.widget.Button;
 import android.widget.ProgressBar;
 
+import androidx.appcompat.app.AlertDialog;
+
+import icu.freedomIntrovert.biliSendCommAntifraud.DialogUtil;
 import icu.freedomIntrovert.biliSendCommAntifraud.R;
 
 public class ProgressBarDialog implements DialogInterface {
@@ -60,8 +62,8 @@ public class ProgressBarDialog implements DialogInterface {
 
 
         public Builder(Context context) {
-            dialogBuilder = new AlertDialog.Builder(context);
-            View view = View.inflate(context, R.layout.dialog_wait_progress,null);
+            dialogBuilder = DialogUtil.builder(context);
+            View view = DialogUtil.inflate(context, R.layout.dialog_wait_progress);
             progressBar = view.findViewById(R.id.wait_progress_bar);
             dialogBuilder.setView(view);
             progressBar.setMax(DEFAULT_MAX_PROGRESS);

@@ -1,16 +1,17 @@
 package icu.freedomIntrovert.biliSendCommAntifraud.workerdialog;
 
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.text.TextUtils;
 import android.view.View;
-import android.widget.ArrayAdapter;
 import android.widget.EditText;
-import android.widget.Spinner;
 import android.widget.Toast;
 
+import androidx.appcompat.app.AlertDialog;
+
 import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Collectors;
 
 import icu.freedomIntrovert.biliSendCommAntifraud.DialogUtil;
 import icu.freedomIntrovert.biliSendCommAntifraud.R;
@@ -20,17 +21,20 @@ import icu.freedomIntrovert.biliSendCommAntifraud.account.AccountManger;
 import icu.freedomIntrovert.biliSendCommAntifraud.async.commentcheck.RandomCommentGenerateTask;
 import icu.freedomIntrovert.biliSendCommAntifraud.biliApis.BiliComment;
 import icu.freedomIntrovert.biliSendCommAntifraud.comment.RandomComments;
+import icu.freedomIntrovert.biliSendCommAntifraud.view.Dropdown;
 import icu.freedomIntrovert.biliSendCommAntifraud.view.ProgressBarDialog;
 
 public class SetRandomCommentsDialog {
     public static void show(Context context){
         RandomComments randomComments = RandomComments.getInstance(context);
-        View edtView = View.inflate(context, R.layout.edit_text, null);
+        View edtView = DialogUtil.inflate(context, R.layout.edit_text);
         EditText editText = edtView.findViewById(R.id.edit_text);
-        editText.setHint("用换行符分割，一行一个，越多越好");
+        DialogUtil.inputLayout(editText).setHint("测试评论");
+        DialogUtil.inputLayout(editText).setHelperText("用换行符分割，一行一个，越多越好");
         editText.setText(randomComments.getSourceRandomComments());
-        AlertDialog setRandomDialog = new AlertDialog.Builder(context)
-                .setTitle("随机测试评论池（测试评论区是否戒严等功能所使用）")
+        AlertDialog setRandomDialog = DialogUtil.builder(context)
+                .setTitle("随机测试评论池")
+                .setMessage("测试评论区是否戒严等功能所使用")
                 .setView(edtView).setPositiveButton("设置", null)
                 .setNeutralButton("随机生成", null)
                 .setNegativeButton("取消", new VoidDialogInterfaceOnClickListener())
@@ -40,20 +44,21 @@ public class SetRandomCommentsDialog {
                 randomComments.updateRandomComments(editText.getText().toString());
                 setRandomDialog.dismiss();
             } else {
-                editText.setError("最少输入4条测试评论！");
+                DialogUtil.showInputError(editText, "最少输入4条测试评论！");
             }
         });
 
         setRandomDialog.getButton(DialogInterface.BUTTON_NEUTRAL).setOnClickListener(v12 -> {
-            View dialogView = View.inflate(context,R.layout.dialog_generate_random_comment,null);
+            View dialogView = DialogUtil.inflate(context, R.layout.dialog_generate_random_comment);
             EditText editCommentAreaLocation = dialogView.findViewById(R.id.edit_comment_area_location);
             EditText editMinLength = dialogView.findViewById(R.id.edit_length_min);
             EditText editMaxLength = dialogView.findViewById(R.id.edit_length_max);
             EditText editQuantity = dialogView.findViewById(R.id.edit_generate_quantity);
 
-            Spinner spinner = dialogView.findViewById(R.id.account_spinner);
-            spinner.setAdapter(new ArrayAdapter<>(context,android.R.layout.simple_spinner_dropdown_item, AccountManger.getInstance(context).getAccounts()));
-            AlertDialog dialog= new AlertDialog.Builder(context)
+            List<Account> accounts = AccountManger.getInstance(context).getAccounts();
+            Dropdown accountDropdown = new Dropdown(dialogView, R.id.account_spinner,
+                    accounts.stream().map(Account::toString).collect(Collectors.toList()));
+            AlertDialog dialog= DialogUtil.builder(context)
                     .setTitle("随机生成评论")
                     .setView(dialogView)
                     .setPositiveButton("开始生成", null)
@@ -65,47 +70,48 @@ public class SetRandomCommentsDialog {
                 String maxLength = editMaxLength.getText().toString();
                 String quantityStr = editQuantity.getText().toString();
                 if (TextUtils.isEmpty(commentAreaLocation)){
-                    editCommentAreaLocation.setError("请填写评论区地址");
+                    DialogUtil.showInputError(editCommentAreaLocation, "请填写评论区地址");
                     return;
                 }
                 if (TextUtils.isEmpty(minLength)){
-                    editMinLength.setError("请填写最小长度");
+                    DialogUtil.showInputError(editMinLength, "请填写最小长度");
                     return;
                 }
                 if (TextUtils.isEmpty(maxLength)){
-                    editMaxLength.setError("请填写最大长度");
+                    DialogUtil.showInputError(editMaxLength, "请填写最大长度");
                     return;
                 }
 
                 if (TextUtils.isEmpty(quantityStr)){
-                    editQuantity.setError("请填写生成数量");
+                    DialogUtil.showInputError(editQuantity, "请填写生成数量");
                     return;
                 }
                 int min = Integer.parseInt(minLength);
                 int max = Integer.parseInt(maxLength);
                 int quantity = Integer.parseInt(quantityStr);
                 if (min < 5){
-                    editMinLength.setError("最小长度不能小于5");
+                    DialogUtil.showInputError(editMinLength, "最小长度不能小于5");
                     return;
                 }
                 if (max > 20){
-                    editMaxLength.setError("最大长度不能大于20");
+                    DialogUtil.showInputError(editMaxLength, "最大长度不能大于20");
+                    return;
                 }
                 if (max < min){
                     Toast.makeText(context, "最大长度不能小于最小长度", Toast.LENGTH_SHORT).show();
                     return;
                 }
                 if (quantity < 1){
-                    editQuantity.setError("生成数量不能小于1");
+                    DialogUtil.showInputError(editQuantity, "生成数量不能小于1");
                     return;
                 }
                 if (quantity > 30){
-                    editQuantity.setError("最多生成30个");
+                    DialogUtil.showInputError(editQuantity, "最多生成30个");
                     return;
                 }
                 dialog.dismiss();
                 RCGHandler handler = new RCGHandler(editText);
-                RandomCommentGenerateTask task = new RandomCommentGenerateTask(context, (Account) spinner.getSelectedItem(),
+                RandomCommentGenerateTask task = new RandomCommentGenerateTask(context, accounts.isEmpty() ? null : accounts.get(accountDropdown.getPosition()),
                         commentAreaLocation,min, max, quantity, handler);
                 handler.dialog.getButton(DialogInterface.BUTTON_NEGATIVE).setOnClickListener(stop -> {
                     stop.setEnabled(false);

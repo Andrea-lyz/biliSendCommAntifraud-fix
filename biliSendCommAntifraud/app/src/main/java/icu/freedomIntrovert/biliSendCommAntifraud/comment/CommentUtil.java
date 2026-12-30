@@ -1,7 +1,6 @@
 package icu.freedomIntrovert.biliSendCommAntifraud.comment;
 
 import android.annotation.SuppressLint;
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.text.TextUtils;
@@ -11,8 +10,11 @@ import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.Toast;
 
+import androidx.appcompat.app.AlertDialog;
+
 import icu.freedomIntrovert.biliSendCommAntifraud.CommentMonitoringService;
 import icu.freedomIntrovert.biliSendCommAntifraud.Config;
+import icu.freedomIntrovert.biliSendCommAntifraud.DialogUtil;
 import icu.freedomIntrovert.biliSendCommAntifraud.NotificationService;
 import icu.freedomIntrovert.biliSendCommAntifraud.R;
 import icu.freedomIntrovert.biliSendCommAntifraud.async.commentcheck.RecheckPolicy;
@@ -49,7 +51,7 @@ public class CommentUtil {
             return;
         }
         if (!config.getRecordeHistory()){
-            new AlertDialog.Builder(context)
+            DialogUtil.builder(context)
                     .setTitle("需要开启历史评论记录")
                     .setMessage("点击确定开启历史评论记录，并开始监控评论")
                     .setNegativeButton(R.string.cancel,null)
@@ -91,12 +93,13 @@ public class CommentUtil {
 
     @SuppressLint("SetTextI18n")
     private static void startMonitoringComment(Context context, long rpid){
-        View dialogView = View.inflate(context,R.layout.edit_text,null);
+        View dialogView = DialogUtil.inflate(context, R.layout.edit_text);
         EditText editText = dialogView.findViewById(R.id.edit_text);
         editText.setInputType(EditorInfo.TYPE_CLASS_NUMBER);
+        DialogUtil.inputLayout(editText).setHint("分钟");
         editText.setText("30");
-        AlertDialog dialog = new AlertDialog.Builder(context)
-                .setTitle("监控超时限制（分钟）")
+        AlertDialog dialog = DialogUtil.builder(context)
+                .setTitle("监控超时限制")
                 .setMessage("如遇卡住不动的情况，请设置“耗电管理”“允许应用后台行为”等相关选项")
                 .setView(dialogView)
                 .setNegativeButton(R.string.cancel, null)
@@ -105,7 +108,7 @@ public class CommentUtil {
         dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener(v -> {
             String input = editText.getText().toString();
             if (TextUtils.isEmpty(input)){
-                editText.setError("请输入时间！");
+                DialogUtil.showInputError(editText, "请输入时间！");
                 return;
             }
             CommentMonitoringService.startMonitor(context, rpid, Integer.parseInt(input));

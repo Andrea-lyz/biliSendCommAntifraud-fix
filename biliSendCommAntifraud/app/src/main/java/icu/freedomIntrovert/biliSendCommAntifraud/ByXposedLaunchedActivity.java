@@ -1,6 +1,5 @@
 package icu.freedomIntrovert.biliSendCommAntifraud;
 
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
@@ -152,10 +151,11 @@ public class ByXposedLaunchedActivity extends AppCompatActivity {
     }
 
     private void dialogMessageAndExit(String title, String message) {
-        new AlertDialog.Builder(context)
+        DialogUtil.builder(context)
                 .setTitle(title)
                 .setMessage(message)
-                .setNegativeButton("关闭", (dialog, which) -> finish())
+                .setPositiveButton("关闭", null)
+                .setOnDismissListener(dialog -> finish())
                 .show();
     }
 

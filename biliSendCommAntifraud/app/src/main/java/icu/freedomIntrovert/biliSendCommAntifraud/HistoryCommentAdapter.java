@@ -1,8 +1,6 @@
 package icu.freedomIntrovert.biliSendCommAntifraud;
 
 import android.annotation.SuppressLint;
-import android.app.AlertDialog;
-import android.app.ProgressDialog;
 import android.content.DialogInterface;
 import android.graphics.Paint;
 import android.text.Spannable;
@@ -14,11 +12,12 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.ImageView;
-import android.widget.PopupMenu;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.widget.PopupMenu;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -40,6 +39,7 @@ import icu.freedomIntrovert.biliSendCommAntifraud.comment.bean.HistoryComment;
 import icu.freedomIntrovert.biliSendCommAntifraud.comment.bean.SensitiveScanResult;
 import icu.freedomIntrovert.biliSendCommAntifraud.db.StatisticsDBOpenHelper;
 import icu.freedomIntrovert.biliSendCommAntifraud.picturestorage.PictureStorage;
+import icu.freedomIntrovert.biliSendCommAntifraud.view.ProgressBarDialog;
 import icu.freedomIntrovert.biliSendCommAntifraud.workerdialog.AccountSelectionDialog;
 import icu.freedomIntrovert.biliSendCommAntifraud.workerdialog.AppealCommentDialog;
 import icu.freedomIntrovert.biliSendCommAntifraud.workerdialog.CheckCommentAreaDialog;
@@ -228,7 +228,7 @@ public class HistoryCommentAdapter extends RecyclerView.Adapter<HistoryCommentAd
     }
 
     private void showCommentInfoDialog(HistoryComment historyComment, ViewHolder holder) {
-        View dialogView = LayoutInflater.from(context).inflate(R.layout.dialog_history_comment_info, null, true);
+        View dialogView = DialogUtil.inflate(context, R.layout.dialog_history_comment_info);
         TextView txv_comment = dialogView.findViewById(R.id.txv_comment_content);
         TextView txv_last_state = dialogView.findViewById(R.id.txv_last_state);
         TextView txv_source_id = dialogView.findViewById(R.id.txv_source_id);
@@ -293,7 +293,7 @@ public class HistoryCommentAdapter extends RecyclerView.Adapter<HistoryCommentAd
             PicturesAdapter picturesAdapter = new PicturesAdapter(context, pictureInfoList, linearLayoutManager);
             rv_images.setAdapter(picturesAdapter);
         }
-        AlertDialog.Builder builder = new AlertDialog.Builder(context)
+        AlertDialog.Builder builder = DialogUtil.builder(context)
                 .setView(dialogView)
                 .setPositiveButton("关闭", new VoidDialogInterfaceOnClickListener());
         //特殊的敏感评论，仅记录并未发送成功，无真正的rpid，所以无更新状态
@@ -332,12 +332,12 @@ public class HistoryCommentAdapter extends RecyclerView.Adapter<HistoryCommentAd
     }
 
     private void showSubMenu(Button button, DialogInterface dialog, ViewHolder holder, HistoryComment historyComment) {
-        PopupMenu popupMenu = new PopupMenu(context, button);
+        PopupMenu popupMenu = new PopupMenu(DialogUtil.themed(context), button);
 
         // 在子菜单中添加选项
         popupMenu.getMenu().add("删除记录").setOnMenuItemClickListener(item -> {
             dialog.dismiss();
-            new AlertDialog.Builder(context).setMessage("确认删除吗？")
+            DialogUtil.builder(context).setMessage("确认删除吗？")
                     .setNegativeButton("手滑了", new VoidDialogInterfaceOnClickListener())
                     .setPositiveButton("确认", (dialog14, which2) -> {
                         if (statisticsDBOpenHelper.deleteHistoryComment(historyComment.rpid) != 0) {
@@ -404,7 +404,7 @@ public class HistoryCommentAdapter extends RecyclerView.Adapter<HistoryCommentAd
                 return true;
             });
             popupMenu.getMenu().add("删除B站上的评论").setOnMenuItemClickListener(item -> {
-                new AlertDialog.Builder(context)
+                DialogUtil.builder(context)
                         .setTitle("确认删除吗？")
                         .setMessage("这会删除你在B站上的评论，但不会删除你在本反诈上的历史记录")
                         .setNegativeButton("手滑了",null)
@@ -451,9 +451,7 @@ public class HistoryCommentAdapter extends RecyclerView.Adapter<HistoryCommentAd
     }
 
     private void recheckComment(HistoryComment comment, Account account, ViewHolder holder) {
-        ProgressDialog progressDialog = DialogUtil.newProgressDialog(context, null, "复查中……");
-        progressDialog.setCancelable(false);
-        progressDialog.show();
+        ProgressBarDialog progressDialog = DialogUtil.showProgress(context, "复查中……", false);
         new ReviewCommentStatusTask(context, new HistoryComment[]{comment}, account, new ReviewCommentStatusTask.EventHandler() {
             @Override
             public void onCookieFailed(Account account) {

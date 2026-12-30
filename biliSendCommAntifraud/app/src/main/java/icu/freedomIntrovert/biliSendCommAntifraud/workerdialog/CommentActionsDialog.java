@@ -1,6 +1,5 @@
 package icu.freedomIntrovert.biliSendCommAntifraud.workerdialog;
 
-import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -15,7 +14,7 @@ import icu.freedomIntrovert.biliSendCommAntifraud.comment.bean.HistoryComment;
 public class CommentActionsDialog {
     public static void show(Context context, HistoryComment comment) {
         String[] items = {"扫描敏感词", "申诉", "删除发布的评论", "复制rpid、oid、type", "监控评论"};
-        new AlertDialog.Builder(context).setTitle("更多选项").setItems(items, (dialog, which) -> {
+        DialogUtil.builder(context).setTitle("更多选项").setItems(items, (dialog, which) -> {
             switch (which) {
                 case 0: //扫描敏感词
                     ScanSensitiveWordDialog.show(context, comment);

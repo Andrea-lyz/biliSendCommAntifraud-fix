@@ -1,11 +1,12 @@
 package icu.freedomIntrovert.biliSendCommAntifraud.workerdialog;
 
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.Toast;
+
+import androidx.appcompat.app.AlertDialog;
 
 import java.io.IOException;
 
@@ -25,10 +26,11 @@ public class SetForwardDynamicDialog {
         Config config = Config.getInstance(context);
         CommentManipulator commentManipulator = CommentManipulator.getInstance();
         ForwardDynamic forwardDynamic = config.getForwardDynamic();
-        View dialogView = View.inflate(context, R.layout.edit_text, null);
+        View dialogView = DialogUtil.inflate(context, R.layout.edit_text);
         EditText editText = dialogView.findViewById(R.id.edit_text);
+        DialogUtil.inputLayout(editText).setHint("动态链接");
         editText.setText(forwardDynamic != null ? forwardDynamic.forwardDynamicUrl : "");
-        AlertDialog dialog = new AlertDialog.Builder(context)
+        AlertDialog dialog = DialogUtil.builder(context)
                 .setTitle("被转发动态")
                 .setMessage("填动态链接，建议填抽奖动态，用于扫描敏感词时选择非主号转发来创建新评论区")
                 .setView(dialogView)
@@ -51,10 +53,10 @@ public class SetForwardDynamicDialog {
                                 dialog.dismiss();
                                 Toast.makeText(context, "设置成功！", Toast.LENGTH_SHORT).show();
                             } else {
-                                editText.setError("这不是动态的链接！");
+                                DialogUtil.showInputError(editText, "这不是动态的链接！");
                             }
                         } else {
-                            editText.setError("输入的内容未解析到评论区！");
+                            DialogUtil.showInputError(editText, "输入的内容未解析到评论区！");
                         }
                     }
 

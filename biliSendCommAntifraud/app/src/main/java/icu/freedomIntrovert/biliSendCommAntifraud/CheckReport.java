@@ -66,7 +66,7 @@ public final class CheckReport {
                 }
                 return new CheckReport(LiveUpdate.Tone.PENDING, "评论疑似审核中", "审核中",
                         "您的" + text + "在无账号环境下无法找到，自己账号下获取该评论的回复列表成功，疑似审核中。建议你直接去申诉，因为它很可能回复“无可申诉评论”，请后续约十分钟来历史记录复查！\n" +
-                                "您也可以在更多评论选项中选择『监控评论』对此评论进行监控，若评论状态变化将通知您", R.drawable.i_black, Action.CHECK_AREA);
+                                "您也可以在更多选项中选择『监控评论』对此评论进行监控，若评论状态变化将通知您", R.drawable.i_black, Action.CHECK_AREA);
             case HistoryComment.STATE_DELETED:
                 return new CheckReport(LiveUpdate.Tone.BAD, "评论已被删除", "被删除", comment.root == 0
                         ? "您的" + text + "在自己账号下获取该评论的回复列表和对该评论发送回复时均收到提示：“已经被删除了”，判定改评论被系统速删，请检查评论内容或者检查评论区是否被戒严"

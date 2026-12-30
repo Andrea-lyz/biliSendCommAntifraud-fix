@@ -66,7 +66,7 @@ public class CheckResultActivity extends AppCompatActivity {
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_check_result);
+        setContentView(DialogUtil.inflate(this, R.layout.activity_check_result));
         panel = findViewById(R.id.panel);
         findViewById(R.id.scrim).setOnClickListener(v -> close());
         findViewById(R.id.btn_close).setOnClickListener(v -> close());

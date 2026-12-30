@@ -1,7 +1,6 @@
 package icu.freedomIntrovert.biliSendCommAntifraud.workerdialog;
 
 import android.annotation.SuppressLint;
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.text.Spannable;
@@ -14,6 +13,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
@@ -46,7 +46,7 @@ public class ScanSensitiveWordDialog {
             return;
         }
         AtomicInteger selected = new AtomicInteger(0);
-        new AlertDialog.Builder(context)
+        DialogUtil.builder(context)
                 .setTitle("请选择进行敏感扫描的评论区")
                 .setSingleChoiceItems(new String[]{"自己的评论区",
                                 "使用小号转发动态生成新评论区（用完删除转发）",
@@ -126,13 +126,13 @@ public class ScanSensitiveWordDialog {
             this.callBack = callBack;
             this.context = context;
             this.progress = new TestCommentProgress("扫描敏感词", comment.omitCommentText(60));
-            View dialogView = View.inflate(context, R.layout.dialog_scanning_sensitive_word, null);
+            View dialogView = DialogUtil.inflate(context, R.layout.dialog_scanning_sensitive_word);
             txv_comment_content = dialogView.findViewById(R.id.txv_scanning_result_of_sensitive_world);
             pb_scanning_ssw = dialogView.findViewById(R.id.prog_scanning_ssw);
             pb_wait = dialogView.findViewById(R.id.prog_wait);
             txv_scanning_status = dialogView.findViewById(R.id.txv_scanning_status);
             txv_scanning_progress = dialogView.findViewById(R.id.txv_scanning_progress);
-            this.dialog = new AlertDialog.Builder(context)
+            this.dialog = DialogUtil.builder(context)
                     .setTitle("正在扫描敏感词……")
                     .setView(dialogView)
                     .setCancelable(false)

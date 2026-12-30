@@ -1,7 +1,6 @@
 package icu.freedomIntrovert.biliSendCommAntifraud;
 
 import android.annotation.SuppressLint;
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
@@ -100,7 +99,7 @@ public class MartialLawCommentAreaListAdapter extends RecyclerView.Adapter<Marti
         String finalDefaultDisposalMethod = defaultDisposalMethod;
         String finalAreaType = areaType+"(type="+area.type +")";
         holder.itemView.setOnClickListener(v -> {
-            View dialogView = View.inflate(context, R.layout.dialog_martial_law_comment_area_info, null);
+            View dialogView = DialogUtil.inflate(context, R.layout.dialog_martial_law_comment_area_info);
             TextView txv_title = dialogView.findViewById(R.id.txv_title);
             TextView txv_up = dialogView.findViewById(R.id.txv_up);
             TextView txv_oid = dialogView.findViewById(R.id.txv_oid);
@@ -113,12 +112,12 @@ public class MartialLawCommentAreaListAdapter extends RecyclerView.Adapter<Marti
             txv_source_id.setText(area.sourceId);
             txv_band_type.setText(finalDefaultDisposalMethod);
             txv_area_type.setText(finalAreaType);
-            new AlertDialog.Builder(context)
+            DialogUtil.builder(context)
                     .setTitle("详情")
                     .setView(dialogView)
                     .setPositiveButton("关闭", new VoidDialogInterfaceOnClickListener())
                     .setNeutralButton("删除", (dialog12, which) -> {
-                        new AlertDialog.Builder(context).setMessage("确认删除吗？")
+                        DialogUtil.builder(context).setMessage("确认删除吗？")
                                 .setNegativeButton("手滑了", new VoidDialogInterfaceOnClickListener())
                                 .setPositiveButton("确认", (dialog14, which2) -> {
                                     if (statisticsDBOpenHelper.deleteMartialLawCommentArea(area.oid) != 0) {

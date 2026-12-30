@@ -1,9 +1,10 @@
 package icu.freedomIntrovert.biliSendCommAntifraud.workerdialog;
 
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.widget.Button;
+
+import androidx.appcompat.app.AlertDialog;
 
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -55,7 +56,7 @@ public class CheckCommentAreaDialog {
                 accountDescriptions[i] = accounts[i].toString();
             }
         }
-        new AlertDialog.Builder(context)
+        DialogUtil.builder(context)
                 .setTitle("戒严检查：选择发送测试评论的账号")
                 .setSingleChoiceItems(accountDescriptions, selected.get(),
                         (dialog, which) -> selected.set(which))
@@ -133,7 +134,7 @@ public class CheckCommentAreaDialog {
                     DialogUtil.dialogMessage(context, "评论区检查结果", report.message);
                     return;
                 }
-                new AlertDialog.Builder(context)
+                DialogUtil.builder(context)
                         .setTitle("评论区检查结果")
                         .setMessage("评论区没有戒严，是否继续检查该评论是否仅在此评论区被ban？")
                         .setPositiveButton("检查", (dialog1, which) -> {
@@ -201,7 +202,7 @@ public class CheckCommentAreaDialog {
                                    Function<BannedOnlyInThisAreaCheckTask.EventHandler, CommentOperateTask<?>> taskFactory) {
         TestCommentProgress progress = new TestCommentProgress("检查是否仅在此处被ban", comment.omitCommentText(60));
         AtomicReference<LiveTask> live = new AtomicReference<>();
-        AlertDialog dialog = new AlertDialog.Builder(context)
+        AlertDialog dialog = DialogUtil.builder(context)
                 .setTitle("检测评论是否仅在该评论区被ban")
                 .setMessage("等待检查中……")
                 .setCancelable(false)
@@ -280,7 +281,7 @@ public class CheckCommentAreaDialog {
                 if (!DialogUtil.canShow(context)) {
                     return;
                 }
-                new AlertDialog.Builder(context)
+                DialogUtil.builder(context)
                         .setTitle("检查结果")
                         .setMessage(message)
                         .setPositiveButton(R.string.ok, null)

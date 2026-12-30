@@ -1,10 +1,11 @@
 package icu.freedomIntrovert.biliSendCommAntifraud;
 
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.util.Log;
 import android.widget.Toast;
+
+import androidx.appcompat.app.AlertDialog;
 
 import java.util.ArrayList;
 
@@ -168,7 +169,7 @@ public class DialogCommCheckWorker {
     }
 
     private void showCommentIsOkResult(HistoryComment comment, DialogInterface.OnDismissListener listener) {
-        AlertDialog dialog = new AlertDialog.Builder(context)
+        AlertDialog dialog = DialogUtil.builder(context)
                 .setTitle("检查结果")
                 .setMessage("你的评论：“" + comment.comment + "”正常显示！")
                 .setCancelable(false)
@@ -182,18 +183,18 @@ public class DialogCommCheckWorker {
 
     private void showCommentBannedResult(HistoryComment comment, DialogInterface.OnDismissListener listener) {
         CheckReport report = CheckReport.of(comment, CommentUtil.autoMonitorUntilSettled(context, comment));
-        AlertDialog resultDialog = new AlertDialog.Builder(context)
+        AlertDialog resultDialog = DialogUtil.builder(context)
                 .setTitle("检查结果")
                 .setIcon(report.icon)
                 .setMessage(report.message)
                 .setOnDismissListener(listener)
                 .setPositiveButton("关闭", new VoidDialogInterfaceOnClickListener())
                 .setNeutralButton("戒严检查", null)
-                .setNegativeButton("更多评论选项", null)
+                .setNegativeButton("更多选项", null)
                 .show();
         //检查评论区
         resultDialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> new CheckCommentAreaDialog(context).show(comment));
-        //更多评论选项
+        //更多选项
         resultDialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(v -> CommentActionsDialog.show(context, comment));
     }
 
@@ -212,7 +213,7 @@ public class DialogCommCheckWorker {
             toastInstead(report);
             return;
         }
-        new AlertDialog.Builder(context)
+        DialogUtil.builder(context)
                 .setTitle(report.title)
                 .setMessage(report.message)
                 .setPositiveButton(android.R.string.ok, null)

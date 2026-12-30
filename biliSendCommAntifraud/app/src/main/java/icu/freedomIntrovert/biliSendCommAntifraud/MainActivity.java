@@ -1,8 +1,6 @@
 package icu.freedomIntrovert.biliSendCommAntifraud;
 
 import android.annotation.SuppressLint;
-import android.app.AlertDialog;
-import android.app.ProgressDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
@@ -21,12 +19,12 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.CompoundButton;
 import android.widget.EditText;
-import android.widget.Spinner;
 import android.widget.Toast;
 
 import androidx.annotation.IdRes;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.ActionBarDrawerToggle;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.SwitchCompat;
 import androidx.appcompat.widget.Toolbar;
@@ -39,6 +37,7 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.text.SimpleDateFormat;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.Locale;
 import java.util.zip.ZipEntry;
@@ -55,6 +54,7 @@ import icu.freedomIntrovert.biliSendCommAntifraud.comment.bean.Comment;
 import icu.freedomIntrovert.biliSendCommAntifraud.comment.bean.CommentArea;
 import icu.freedomIntrovert.biliSendCommAntifraud.comment.bean.HistoryComment;
 import icu.freedomIntrovert.biliSendCommAntifraud.db.StatisticsDBOpenHelper;
+import icu.freedomIntrovert.biliSendCommAntifraud.view.Dropdown;
 import icu.freedomIntrovert.biliSendCommAntifraud.view.ProgressBarDialog;
 import icu.freedomIntrovert.biliSendCommAntifraud.workerdialog.AccountSelectionDialog;
 import icu.freedomIntrovert.biliSendCommAntifraud.workerdialog.AppealCommentDialog;
@@ -107,10 +107,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                     if (data.getData() == null) {
                         return;
                     }
-                    ProgressBarDialog dialog = new ProgressBarDialog.Builder(context)
-                            .setMessage("导出日志中……")
-                            .setIndeterminate(true)
-                            .show();
+                    ProgressBarDialog dialog = DialogUtil.showProgress(context, "导出日志中……", true);
                     new Thread(() -> {
                         try {
                             File sourceFolder = new File(getFilesDir(), "logs");
@@ -219,7 +216,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         });
         ll_export_logs.setOnLongClickListener(v -> {
             File logsFolder = new File(getFilesDir(), "logs");
-            AlertDialog dialog = new AlertDialog.Builder(context)
+            AlertDialog dialog = DialogUtil.builder(context)
                     .setMessage(String.format(Locale.getDefault(), "确认删除全部日志吗？(占用空间%.2fMB)\n日志保留100条，100条之前的会自动删除，您可以不用手动清理",
                             (double) calculateFolderSize(logsFolder) / (1024 * 1024)))
                     .setNegativeButton("取消", new VoidDialogInterfaceOnClickListener())
@@ -312,7 +309,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                 return;
             }
             //没有允许后台运行时，国内的ColorOS会冻结后台应用，有前台服务也一样
-            new AlertDialog.Builder(context)
+            DialogUtil.builder(context)
                     .setTitle("建议允许后台运行")
                     .setMessage("使用流体云时，检查会在后台进行。请在接下来的页面里允许本应用不受电池优化限制，否则系统可能冻结检查，等你打开本应用才出结果。")
                     .setNegativeButton("以后再说", null)
@@ -378,7 +375,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     public boolean onOptionsItemSelected(MenuItem item) {
         if (item.getItemId() == 62001) {
             AntifraudApplication app = AntifraudApplication.get();
-            AlertDialog dialog = new AlertDialog.Builder(this)
+            AlertDialog dialog = DialogUtil.builder(this)
                     .setTitle("API 102 框架状态")
                     .setMessage(app.getFrameworkStatus())
                     .setPositiveButton("重新同步配置", (d, which) -> app.publish())
@@ -401,36 +398,33 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     }
 
     private void accountList() {
-        View dialogView = View.inflate(MainActivity.this, R.layout.dialog_accounts, null);
+        View dialogView = DialogUtil.inflate(context, R.layout.dialog_accounts);
         RecyclerView recyclerView = dialogView.findViewById(R.id.rv_accounts);
         LinearLayoutManager layoutManager = new LinearLayoutManager(context);
         layoutManager.setOrientation(LinearLayoutManager.VERTICAL);
         recyclerView.setLayoutManager(layoutManager);
-        AccountAdapter accountAdapter = new AccountAdapter(context);
+        AccountAdapter accountAdapter = new AccountAdapter(dialogView.getContext());
         recyclerView.setAdapter(accountAdapter);
 
         accountAdapter.setItemClickListener(account -> {
-            View editAccountView = View.inflate(context, R.layout.dialog_edit_account, null);
+            View editAccountView = DialogUtil.inflate(context, R.layout.dialog_edit_account);
             EditText editCookie = editAccountView.findViewById(R.id.edit_cookie);
             editCookie.setText(account.cookie);
             currentEditText = editCookie;
             EditText editCommentAreaLocation = editAccountView.findViewById(R.id.edit_comment_area_location);
             editCommentAreaLocation.setText(account.accountCommentArea == null ? "" : account.accountCommentArea.commentAreaLocation);
-            AlertDialog editDialog = new AlertDialog.Builder(context)
+            AlertDialog editDialog = DialogUtil.builder(context)
                     .setTitle("编辑账号▪" + account.uname)
                     .setView(editAccountView)
                     .setPositiveButton("更新", null)
                     .setNegativeButton("取消", new VoidDialogInterfaceOnClickListener())
-                    .setNeutralButton("浏览器获取cookie", null).show();
+                    .setNeutralButton("网页登录", null).show();
             editDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
                 if (TextUtils.isEmpty(editCookie.getText().toString())) {
-                    editCookie.setError("请输入cookie");
+                    DialogUtil.showInputError(editCookie, "请输入cookie");
                     return;
                 }
-                ProgressBarDialog pDialog = new ProgressBarDialog.Builder(context)
-                        .setTitle("正在获取账号信息……")
-                        .setIndeterminate(true)
-                        .show();
+                ProgressBarDialog pDialog = DialogUtil.showProgress(context, "正在获取账号信息……", true);
                 CookieGetAccountTask task = new CookieGetAccountTask(new CookieGetAccountTask.EventHandler() {
 
                     @Override
@@ -441,7 +435,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                     @Override
                     public void onCommentAreaNull() {
                         pDialog.dismiss();
-                        editCommentAreaLocation.setError("输入的评论区地址未解析到评论区");
+                        DialogUtil.showInputError(editCommentAreaLocation, "输入的评论区地址未解析到评论区");
                     }
 
                     @Override
@@ -460,6 +454,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
 
                     @Override
                     public void onError(Throwable th) {
+                        pDialog.dismiss();
                         toastLong(th.getMessage());
                     }
                 }, editCookie.getText().toString(), editCommentAreaLocation.getText().toString());
@@ -472,7 +467,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         });
 
         accountAdapter.setItemLongClickListener(account -> {
-            new AlertDialog.Builder(context)
+            DialogUtil.builder(context)
                     .setTitle("确认删除")
                     .setMessage(String.format("确认删除用户：%s(%s) 吗？", account.uname, account.uid))
                     .setPositiveButton(R.string.ok, (dialog, which) -> {
@@ -483,7 +478,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
 
         });
 
-        AlertDialog listDialog = new AlertDialog.Builder(context)
+        AlertDialog listDialog = DialogUtil.builder(context)
                 .setTitle("账号列表")
                 .setView(dialogView)
                 .setNegativeButton("添加", null)
@@ -491,30 +486,27 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                 .show();
 
         listDialog.getButton(DialogInterface.BUTTON_NEGATIVE).setOnClickListener(v -> {
-            View inputView = View.inflate(context, R.layout.edit_text, null);
+            View inputView = DialogUtil.inflate(context, R.layout.edit_text);
             EditText editText = inputView.findViewById(R.id.edit_text);
-            editText.setHint("输入cookie");
+            DialogUtil.inputLayout(editText).setHint("Cookie");
             currentEditText = editText;
-            AlertDialog addDialog = new AlertDialog.Builder(context)
+            AlertDialog addDialog = DialogUtil.builder(context)
                     .setTitle("添加账号")
                     .setView(inputView)
                     .setOnDismissListener(dialog -> currentEditText = null)
                     .setPositiveButton("确定", null)
                     .setNegativeButton("取消", new VoidDialogInterfaceOnClickListener())
-                    .setNeutralButton("网页登录获取", null)
+                    .setNeutralButton("网页登录", null)
                     .show();
             addDialog.getButton(DialogInterface.BUTTON_NEUTRAL).setOnClickListener(v12 -> {
                 startWebLoginActivity();
             });
             addDialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener(v1 -> {
                 if (TextUtils.isEmpty(editText.getText().toString())) {
-                    editText.setError("请输入cookie");
+                    DialogUtil.showInputError(editText, "请输入cookie");
                     return;
                 }
-                ProgressBarDialog pDialog = new ProgressBarDialog.Builder(context)
-                        .setTitle("正在获取账号信息……")
-                        .setIndeterminate(true)
-                        .show();
+                ProgressBarDialog pDialog = DialogUtil.showProgress(context, "正在获取账号信息……", true);
                 CookieGetAccountTask task = new CookieGetAccountTask(new CookieGetAccountTask.EventHandler() {
 
                     @Override
@@ -544,6 +536,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
 
                     @Override
                     public void onError(Throwable th) {
+                        pDialog.dismiss();
                         toastLong(th.getMessage());
                     }
                 }, editText.getText().toString(), null);
@@ -672,15 +665,14 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     }
 
     private static abstract class SendCommentHandler implements SendCommentTask.EventHandler {
-        ProgressDialog progressDialog;
+        ProgressBarDialog progressDialog;
         StatisticsDBOpenHelper statisticsDBOpenHelper;
         Context context;
 
         public SendCommentHandler(Context context) {
             this.context = context;
             this.statisticsDBOpenHelper = StatisticsDBOpenHelper.getInstance(context);
-            progressDialog = DialogUtil.newProgressDialog(context, null, "发送评论中……");
-            progressDialog.show();
+            progressDialog = DialogUtil.showProgress(context, "发送评论中……", true);
         }
 
         @Override
@@ -719,7 +711,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     }
 
     private void cleanInput() {
-        new AlertDialog.Builder(context)
+        DialogUtil.builder(context)
                 .setTitle("确认清空输入内容？")
                 .setPositiveButton("确定", (dialog, which) -> {
                     edt_bvid.setText("");
@@ -729,14 +721,14 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     }
 
     private void openSetWaitTime() {
-        View dialogView = View.inflate(context, R.layout.dialog_set_wait_time, null);
+        View dialogView = DialogUtil.inflate(context, R.layout.dialog_set_wait_time);
         EditText editTextWTByCommentSent = dialogView.findViewById(R.id.edit_text_wt_by_after_comment_sent);
         EditText editTextWTByHasPictures = dialogView.findViewById(R.id.edit_text_wt_by_has_pictures);
         EditText editTextWTByDanmakuSent = dialogView.findViewById(R.id.edit_text_wt_danmaku_sent);
         editTextWTByCommentSent.setText(String.valueOf(config.getWaitTime()));
         editTextWTByHasPictures.setText(String.valueOf(config.getWaitTimeByHasPictures()));
         editTextWTByDanmakuSent.setText(String.valueOf(config.getWaitTimeByDanmakuSend()));
-        new AlertDialog.Builder(context).setTitle("设置发评后等待时间（毫秒/ms）")
+        DialogUtil.builder(context).setTitle("设置发评后等待时间")
                 .setView(dialogView)
                 .setPositiveButton("设置", (dialog, which) -> {
                     long waitTime = Long.parseLong(editTextWTByCommentSent.getText().toString());
@@ -752,14 +744,15 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     }
 
     private void openTargeting() {
-        View dialogView = View.inflate(context, R.layout.dialog_targeting_comment, null);
-        Spinner spinner = dialogView.findViewById(R.id.spinner_area_type);
+        View dialogView = DialogUtil.inflate(context, R.layout.dialog_targeting_comment);
+        Dropdown areaType = new Dropdown(dialogView, R.id.spinner_area_type,
+                Arrays.asList(getResources().getStringArray(R.array.comment_area_type)));
         EditText oid = dialogView.findViewById(R.id.edit_oid);
         EditText rpid = dialogView.findViewById(R.id.edit_rpid);
         EditText root = dialogView.findViewById(R.id.edit_root);
         EditText sourceId = dialogView.findViewById(R.id.edit_source_id);
 
-        AlertDialog dialog = new AlertDialog.Builder(context)
+        AlertDialog dialog = DialogUtil.builder(context)
                 .setTitle("定位评论")
                 .setView(dialogView)
                 .setPositiveButton(R.string.ok, null)  // 先传 null，稍后在 onClickListener 手动处理
@@ -775,19 +768,19 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                 boolean valid = true;
 
                 if (TextUtils.isEmpty(oidText)) {
-                    oid.setError("oid 不能为空");
+                    DialogUtil.showInputError(oid, "oid 不能为空");
                     valid = false;
                 }
 
                 if (TextUtils.isEmpty(rpidText)) {
-                    rpid.setError("rpid 不能为空");
+                    DialogUtil.showInputError(rpid, "rpid 不能为空");
                     valid = false;
                 }
 
                 if (!valid) return;
 
                 int type = CommentArea.AREA_TYPE_VIDEO;
-                switch (spinner.getSelectedItemPosition()) {
+                switch (areaType.getPosition()) {
                     case 1:
                         type = CommentArea.AREA_TYPE_ARTICLE;
                         break;

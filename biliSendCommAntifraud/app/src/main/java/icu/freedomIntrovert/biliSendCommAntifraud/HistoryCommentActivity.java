@@ -1,7 +1,5 @@
 package icu.freedomIntrovert.biliSendCommAntifraud;
 
-import android.app.AlertDialog;
-import android.app.ProgressDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -16,13 +14,13 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.SearchView;
-import android.widget.Spinner;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContract;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
@@ -43,6 +41,7 @@ import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
@@ -70,6 +69,8 @@ import icu.freedomIntrovert.biliSendCommAntifraud.docmenthelper.ActivityResultFo
 import icu.freedomIntrovert.biliSendCommAntifraud.live.BatchProgress;
 import icu.freedomIntrovert.biliSendCommAntifraud.live.LiveTask;
 import icu.freedomIntrovert.biliSendCommAntifraud.picturestorage.PictureStorage;
+import icu.freedomIntrovert.biliSendCommAntifraud.view.Dropdown;
+import icu.freedomIntrovert.biliSendCommAntifraud.view.ProgressBarDialog;
 
 public class HistoryCommentActivity extends AppCompatActivity {
     private static final int REQUEST_CODE_EXPORT = 1;
@@ -164,15 +165,11 @@ public class HistoryCommentActivity extends AppCompatActivity {
                 return new ActivityResult(intent);
             }
         }, new ActivityResultCallbackForSaveDoc<ActivityResult>(context) {
-            ProgressDialog progressDialog;
+            ProgressBarDialog progressDialog;
 
             @Override
             protected void onHasResult() {
-                progressDialog = new ProgressDialog(context);
-                progressDialog.setProgressStyle(ProgressDialog.STYLE_SPINNER);
-                progressDialog.setMessage("保存文件中");
-                progressDialog.setCancelable(false);
-                progressDialog.show();
+                progressDialog = DialogUtil.showProgress(context, "保存文件中", false);
             }
 
             @Override
@@ -266,7 +263,7 @@ public class HistoryCommentActivity extends AppCompatActivity {
         } else if (itemId == R.id.item_sort) {
             //这要求sortRuler数字与选项位置一致
             AtomicInteger sortRuler = new AtomicInteger(config.getSortRuler());
-            new AlertDialog.Builder(context)
+            DialogUtil.builder(context)
                     .setTitle("排序")
                     .setIcon(R.drawable.baseline_sort_24)
                     .setSingleChoiceItems(new String[]{"发送日期(新-旧)", "发送日期(旧-新)", "点赞数降序", "评论数降序"}, sortRuler.get(), (dialog, which) -> {
@@ -291,7 +288,7 @@ public class HistoryCommentActivity extends AppCompatActivity {
             AtomicBoolean enableType12 = new AtomicBoolean(config.getFilterRulerEnableType12());
             AtomicBoolean enableType11 = new AtomicBoolean(config.getFilterRulerEnableType11());
             AtomicBoolean enableType17 = new AtomicBoolean(config.getFilterRulerEnableType17());
-            new AlertDialog.Builder(context)
+            DialogUtil.builder(context)
                     .setTitle("过滤")
                     .setIcon(R.drawable.baseline_filter_alt_24)
                     .setMultiChoiceItems(
@@ -354,13 +351,13 @@ public class HistoryCommentActivity extends AppCompatActivity {
             item.setChecked(enable);
             adapter.set花里胡哨Enable(enable);
         } else if (itemId == R.id.batch_recheck) {
-            View dialogView = View.inflate(context, R.layout.dialog_batch_recheck_start, null);
+            View dialogView = DialogUtil.inflate(context, R.layout.dialog_batch_recheck_start);
             EditText editText = dialogView.findViewById(R.id.edit_text);
             EditText editInterval = dialogView.findViewById(R.id.edit_batch_check_interval);
             editInterval.setText(String.valueOf(config.getBatchCheckInterval()));
-            Spinner spinner = dialogView.findViewById(R.id.spinner_before_by);
-            spinner.setSelection(0);
-            AlertDialog dialog = new AlertDialog.Builder(this)
+            Dropdown unit = new Dropdown(dialogView, R.id.spinner_before_by,
+                    Arrays.asList(getResources().getStringArray(R.array.spinner_before_by_array)));
+            AlertDialog dialog = DialogUtil.builder(this)
                     .setTitle("批量复查")
                     .setView(dialogView)
                     .setMessage("请注意：设置的过滤与排序不会在此起作用")
@@ -369,17 +366,17 @@ public class HistoryCommentActivity extends AppCompatActivity {
                     .show();
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
                 if (TextUtils.isEmpty(editText.getText())) {
-                    editText.setError("请输入数字");
+                    DialogUtil.showInputError(editText, "请输入数字");
                     return;
                 }
                 if (TextUtils.isEmpty(editInterval.getText())) {
-                    editInterval.setError("请输入间隔时间");
+                    DialogUtil.showInputError(editInterval, "请输入间隔时间");
                     return;
                 }
                 int inputNumber = Integer.parseInt(editText.getText().toString());
                 long interval = Long.parseLong(editInterval.getText().toString());
                 config.setBatchCheckInterval(interval);
-                switch (spinner.getSelectedItemPosition()) {
+                switch (unit.getPosition()) {
                     case 0:
                         batchCheck(statisticsDBOpenHelper.queryHistoryCommentsByDateGT(
                                 getPreviousNDaysTimestamp(inputNumber)),interval);
@@ -401,7 +398,7 @@ public class HistoryCommentActivity extends AppCompatActivity {
                     "\n按初始状态\n"+generateStat(statisticsDBOpenHelper.countingFirstStatus());
 
 
-            new AlertDialog.Builder(context)
+            DialogUtil.builder(context)
                     .setTitle("统计")
                     .setPositiveButton("关闭",null)
                     .setNegativeButton("复制", (dialog, which) -> {
@@ -439,14 +436,14 @@ public class HistoryCommentActivity extends AppCompatActivity {
             return;
         }
 
-        View dialogView = View.inflate(context, R.layout.dialog_batch_check, null);
+        View dialogView = DialogUtil.inflate(context, R.layout.dialog_batch_check);
         RecyclerView recyclerView = dialogView.findViewById(R.id.rv_batch_checking_comments);
         RecyclerView.LayoutManager layoutManager = new LinearLayoutManager(context);
         recyclerView.setLayoutManager(layoutManager);
-        BatchCheckAdapter adapter = new BatchCheckAdapter(context);
+        BatchCheckAdapter adapter = new BatchCheckAdapter(dialogView.getContext());
         recyclerView.setAdapter(adapter);
 
-        AlertDialog dialog = new AlertDialog.Builder(context)
+        AlertDialog dialog = DialogUtil.builder(context)
                 .setTitle(String.format("检查中[%s/%s]……", 0, pendingCheckComments.size()))
                 .setView(dialogView)
                 .setCancelable(false)
@@ -613,11 +610,7 @@ public class HistoryCommentActivity extends AppCompatActivity {
         super.onActivityResult(requestCode, resultCode, intent);
         switch (requestCode) {
             case REQUEST_CODE_IMPORT:
-                ProgressDialog progressDialog1 = new ProgressDialog(context);
-                progressDialog1.setProgressStyle(ProgressDialog.STYLE_SPINNER);
-                progressDialog1.setMessage("导入数据中");
-                progressDialog1.setCancelable(false);
-                progressDialog1.show();
+                ProgressBarDialog progressDialog1 = DialogUtil.showProgress(context, "导入数据中", false);
                 Executor executor = Executors.newSingleThreadExecutor();
                 executor.execute(new Runnable() {
                     @Override
