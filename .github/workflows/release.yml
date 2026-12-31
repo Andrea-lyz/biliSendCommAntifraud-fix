@@ -41,6 +41,9 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # 默认还会安装 tools，这个组件已被 Google 下架，会导致失败
+          packages: platform-tools
 
       - name: Make gradlew executable
         run: chmod +x gradlew
