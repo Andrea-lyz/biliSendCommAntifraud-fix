@@ -633,12 +633,8 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                 AppealCommentDialog.toAppeal(context, comment, new AppealCommentDialog.ResultCallback(context) {
                     @Override
                     public void onSuccess(String successToast) {
-                        HistoryComment historyComment = new HistoryComment(comment);
                         insert(HistoryComment.STATE_UNKNOWN);
                         DialogUtil.dialogMessage(context, successToast + "，证明评论被ban，但具体情况未知", successToast);
-                        if (config.getRecordeHistoryIsEnable()) {
-                            statisticsDBOpenHelper.insertHistoryComment(historyComment);
-                        }
                     }
 
                     @Override
@@ -696,10 +692,8 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         @Override
         public void onCommentContainSensitive(CommentArea commentArea, String commentText, long uid, BiliBiliApiException e) {
             progressDialog.dismiss();
-            HistoryComment historyComment = new HistoryComment(new Comment(commentArea,
-                    -System.currentTimeMillis(), 0, 0, commentText, null, new Date(), uid));
-            historyComment.setFirstStateAndCurrentState(HistoryComment.STATE_SENSITIVE);
-            statisticsDBOpenHelper.insertHistoryComment(historyComment);
+            statisticsDBOpenHelper.insertHistoryComment(HistoryComment.concluded(new Comment(commentArea,
+                    -System.currentTimeMillis(), 0, 0, commentText, null, new Date(), uid), HistoryComment.STATE_SENSITIVE));
             Toast.makeText(context, e.message, Toast.LENGTH_SHORT).show();
         }
 

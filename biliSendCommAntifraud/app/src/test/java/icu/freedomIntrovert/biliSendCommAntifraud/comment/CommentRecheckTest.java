@@ -37,12 +37,17 @@ public class CommentRecheckTest {
     private int accountCode = OK, noCookieCode = OK, listCode = OK;
     private boolean inList = true, inAccountList = true;
     private final BiliComment comment = new BiliComment();
+    /** How long the server takes to respond. */
+    private long latencyMs = 0;
+    private long lastResponseAt;
 
     private HistoryComment recheck(long root) throws Throwable {
         requests.clear();
         comment.rpid = RPID;
         CommentManipulator manipulator = new CommentManipulator(new OkHttpClient(), (BiliApiService) Proxy.newProxyInstance(
                 getClass().getClassLoader(), new Class[]{BiliApiService.class}, (proxy, method, args) -> {
+                    Thread.sleep(latencyMs);
+                    lastResponseAt = System.currentTimeMillis();
                     if (method.getName().equals("getCommentReply")) {
                         boolean account = args[0] instanceof String;
                         requests.add(account ? ACCOUNT : NO_COOKIE);
@@ -133,6 +138,18 @@ public class CommentRecheckTest {
         assertThrows(CommentManipulator.RootCommentDeadException.class, () -> recheck(ROOT));
         listCode = noCookieCode = 12002;
         assertNull(recheck(ROOT));
+    }
+
+    @Test public void checkTimeIsAfterTheLastResponse() throws Throwable {
+        latencyMs = 20;
+        inList = false;
+        noCookieCode = 12006;
+        for (long root : new long[]{0, ROOT}) {
+            if (root != 0) noCookieCode = OK;
+            HistoryComment history = recheck(root);
+            assertEquals(3, requests.size());
+            assertTrue(history.lastCheckDate.getTime() >= lastResponseAt);
+        }
     }
 
     @Test public void blockedRequestsAreNeverTurnedIntoAState() {

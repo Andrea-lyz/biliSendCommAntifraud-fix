@@ -6,7 +6,6 @@ import android.util.Log;
 import android.widget.Toast;
 
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 
 import icu.freedomIntrovert.async.BackstageTaskByMVP;
@@ -125,12 +124,12 @@ public class CommentCheckTask extends CommentOperateTask<CommentCheckTask.EventH
 
         handler.onStartCheck();
 
-        HistoryComment checkedComment = check(account, commentArea, handler);
-        if (checkedComment == null) {
+        String state = check(account, commentArea, handler);
+        if (state == null) {
             //复核等待期间转为后台等待了，保留待检查评论
             return;
         }
-        result(checkedComment, handler);
+        result(HistoryComment.concluded(comment, state), handler);
 
         //删除待检查评论（如果存在）
         statisticsDB.deletePendingCheckComment(comment.rpid);
@@ -147,11 +146,9 @@ public class CommentCheckTask extends CommentOperateTask<CommentCheckTask.EventH
     }
 
     /**
-     * @return 检查结果，为null则是复核等待期间被取消
+     * @return 评论状态，为null则是复核等待期间被取消
      */
-    private HistoryComment check(Account account, CommentArea commentArea, EventHandler handler) throws Throwable {
-        HistoryComment historyComment = new HistoryComment(comment);
-        historyComment.lastCheckDate = new Date();
+    private String check(Account account, CommentArea commentArea, EventHandler handler) throws Throwable {
         //查找无账号下的评论列表或评论回复列表
         BiliComment biliComment = commentManipulator.findComment(comment, account);
         //刚发布的评论找不到时先复核几次，仍找不到则交给RecheckPolicy按发布时长定状态
@@ -174,12 +171,11 @@ public class CommentCheckTask extends CommentOperateTask<CommentCheckTask.EventH
         if (biliComment != null) {
             //判断是否被标记为invisible，使其在前端不可见
             if (biliComment.invisible) {
-                historyComment.setFirstStateAndCurrentState(HistoryComment.STATE_INVISIBLE);
+                return HistoryComment.STATE_INVISIBLE;
             } else {
                 //评论正常
-                historyComment.setFirstStateAndCurrentState(HistoryComment.STATE_NORMAL);
+                return HistoryComment.STATE_NORMAL;
             }
-            return historyComment;
         }
 
         //没有找到评论时
@@ -196,25 +192,21 @@ public class CommentCheckTask extends CommentOperateTask<CommentCheckTask.EventH
                     BiliComment root = noACResp.data.root;
                     if (root.invisible) {
                         //评论invisible
-                        historyComment.setFirstStateAndCurrentState(HistoryComment.STATE_INVISIBLE);
-                        return historyComment;
+                        return HistoryComment.STATE_INVISIBLE;
                     } else {
                         //评论疑似审核中
-                        historyComment.setFirstStateAndCurrentState(HistoryComment.STATE_UNDER_REVIEW);
-                        return historyComment;
+                        return HistoryComment.STATE_UNDER_REVIEW;
                     }
                 } else if (GeneralResponse.isCommentUnavailable(noACResp.code)) {
                     //评论shadowBan，或者刚发布还没公开
-                    historyComment.setFirstStateAndCurrentState(RecheckPolicy.hiddenState(
-                            response.data == null ? null : response.data.root, comment.ageMs(), false));
-                    return historyComment;
+                    return RecheckPolicy.hiddenState(
+                            response.data == null ? null : response.data.root, comment.ageMs(), false);
                 } else {
                     throw new BiliBiliApiException(noACResp, "无法获取评论回复页（无账号）");
                 }
             } else if (response.code == GeneralResponse.CODE_COMMENT_DELETED) {
                 //当有账号都提示已被删除了，则判断为真的被删了
-                historyComment.setFirstStateAndCurrentState(HistoryComment.STATE_DELETED);
-                return historyComment;
+                return HistoryComment.STATE_DELETED;
             } else {
                 throw new BiliBiliApiException(response, "无法获取评论回复页（有账号）");
             }
@@ -222,11 +214,10 @@ public class CommentCheckTask extends CommentOperateTask<CommentCheckTask.EventH
             //有账号**定位**查找回复评论
             BiliComment foundReply = commentManipulator.findCommentFromCommentReplyArea(comment, account, true);
             if (foundReply != null) {
-                historyComment.setFirstStateAndCurrentState(RecheckPolicy.hiddenState(foundReply, comment.ageMs(), false));
+                return RecheckPolicy.hiddenState(foundReply, comment.ageMs(), false);
             } else {
-                historyComment.setFirstStateAndCurrentState(HistoryComment.STATE_DELETED);
+                return HistoryComment.STATE_DELETED;
             }
-            return historyComment;
         }
     }
 

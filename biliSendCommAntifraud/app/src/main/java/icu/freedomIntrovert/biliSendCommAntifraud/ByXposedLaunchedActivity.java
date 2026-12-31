@@ -116,10 +116,8 @@ public class ByXposedLaunchedActivity extends AppCompatActivity {
         String toast = extras.getString("toast_message");
         long uid = extras.getLong("uid", 0L);
         CommentArea commentArea = new CommentArea(oid, sourceId != null ? sourceId : "null", type);
-        HistoryComment historyComment = new HistoryComment(new Comment(commentArea,
-                -System.currentTimeMillis(), 0, 0, commentText, null, new Date(), uid));
-        historyComment.setFirstStateAndCurrentState(HistoryComment.STATE_SENSITIVE);
-        statisticsDBOpenHelper.insertHistoryComment(historyComment);
+        statisticsDBOpenHelper.insertHistoryComment(HistoryComment.concluded(new Comment(commentArea,
+                -System.currentTimeMillis(), 0, 0, commentText, null, new Date(), uid), HistoryComment.STATE_SENSITIVE));
         Toast.makeText(context,
                 toast != null && !toast.isEmpty() ? toast : "评论包含敏感词，已保存到历史记录",
                 Toast.LENGTH_LONG).show();

@@ -96,6 +96,16 @@ public class HistoryComment extends Comment{
                 original.comment, original.pictures, original.date,original.uid);
     }
 
+    /**
+     * 首次得出结论时调用，得到的记录可以直接存进历史。检查时间是现在，不是开始检查的时间，中间可能复核过几次，或者被系统冻结过
+     */
+    public static HistoryComment concluded(Comment comment, String state) {
+        HistoryComment historyComment = new HistoryComment(comment);
+        historyComment.setFirstStateAndCurrentState(state);
+        historyComment.lastCheckDate = new Date();
+        return historyComment;
+    }
+
     public String getFormatLastCheckDateFor_yMd() {
         return getFormatDateFor_yMd(lastCheckDate);
     }
