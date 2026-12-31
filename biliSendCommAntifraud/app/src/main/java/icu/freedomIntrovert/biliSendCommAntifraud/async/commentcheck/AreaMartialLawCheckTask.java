@@ -27,10 +27,7 @@ public class AreaMartialLawCheckTask extends CommentOperateTask<AreaMartialLawCh
         int waitTime = (int) config.getWaitTime();
         handler.onTestCommentSent(randomComment,waitTime);
         long testCommentRpid = commentAddResult.rpid;
-        for (int i = 0; i < waitTime; i+=10) {
-            Thread.sleep(10);
-            handler.onWaitProgress(i);
-        }
+        Clock.REAL.waitFor(waitTime, Clock.SMOOTH_TICK_MS, waited -> handler.onWaitProgress((int) waited), () -> false);
         handler.onStartCheck();
         TestCommentJudge.Verdict verdict = judgeTestComment(commentArea, testCommentRpid, account, handler::onWaitPublish);
         if (verdict == TestCommentJudge.Verdict.UNDETERMINED) {

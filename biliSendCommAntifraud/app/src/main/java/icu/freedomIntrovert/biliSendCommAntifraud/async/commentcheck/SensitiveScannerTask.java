@@ -181,7 +181,7 @@ public class SensitiveScannerTask extends CommentOperateTask<SensitiveScannerTas
         handler.onScanAborted(isStopRequested());
     }
 
-    private CommentArea forwardDynamicToCreateNewCommentArea(EventHandler eventHandler,String dynamicIdToBeForward,Account account) throws IOException, BiliBiliApiException {
+    private CommentArea forwardDynamicToCreateNewCommentArea(EventHandler eventHandler,String dynamicIdToBeForward,Account account) throws IOException, BiliBiliApiException, InterruptedException {
         eventHandler.onForwardDynamic();
         ForwardDynamicResult forwardDynamicResult = commentManipulator.forwardDynamic(dynamicIdToBeForward,account);
         long dynRid = forwardDynamicResult.dyn_rid;
@@ -197,15 +197,11 @@ public class SensitiveScannerTask extends CommentOperateTask<SensitiveScannerTas
         }
     }
 
-    public void sleepAndSendProgress(long waitTime, EventHandler eventHandler) {
-        int time = (int) waitTime;
-        eventHandler.onNewSleepProgressMax(time);
-        int sleepSeg = 10;
-        int sleepCount = time / sleepSeg;
-        for (int i = 1; i <= sleepCount; i++) {
-            sleep(sleepSeg);
-            eventHandler.onNewSleepProgress(sleepSeg * i);
-        }
+    private void sleepAndSendProgress(long waitTime, EventHandler eventHandler) throws InterruptedException {
+        eventHandler.onNewSleepProgressMax((int) waitTime);
+        Clock.REAL.waitFor(waitTime, Clock.SMOOTH_TICK_MS,
+                waited -> eventHandler.onNewSleepProgress((int) waited), () -> false);
+        eventHandler.onNewSleepProgress((int) waitTime);
         eventHandler.onNewSleepProgressMax(-1);
     }
 

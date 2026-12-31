@@ -37,7 +37,7 @@ final class BatchRunner {
 
     private BatchRunner() {}
 
-    static void run(int count, long intervalMs, Item item, Waiter waiter, Listener listener) throws Throwable {
+    static void run(int count, long intervalMs, Item item, Waiter waiter, Clock clock, Listener listener) throws Throwable {
         int blockedTimes = 0;
         int networkFailures = 0;
         for (int index = 0; index < count; ) {
@@ -57,7 +57,7 @@ final class BatchRunner {
                     throw new IOException("多次暂停后仍被B站风控拦截，已停止。前" + index
                             + "条已检查并保存，请过较长时间后再试", e);
                 }
-                if (!pause(PAUSES_MS[blockedTimes++], index, waiter, listener)) {
+                if (!pause(PAUSES_MS[blockedTimes++], index, waiter, clock, listener)) {
                     return;
                 }
                 //原来的间隔太短才会被拦截
@@ -73,10 +73,12 @@ final class BatchRunner {
         }
     }
 
-    private static boolean pause(long ms, int index, Waiter waiter, Listener listener) throws InterruptedException {
-        for (long left = ms; left > 0; left -= TICK_MS) {
-            listener.onPause(index, (int) (left / 1000));
-            if (!waiter.await(TICK_MS)) {
+    private static boolean pause(long ms, int index, Waiter waiter, Clock clock, Listener listener) throws InterruptedException {
+        long endAt = clock.now() + ms;
+        for (long left; (left = endAt - clock.now()) > 0; ) {
+            //不足1秒按1秒显示
+            listener.onPause(index, (int) ((left + 999) / 1000));
+            if (!waiter.await(Math.min(TICK_MS, left))) {
                 return false;
             }
         }

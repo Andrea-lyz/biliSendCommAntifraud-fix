@@ -33,22 +33,18 @@ public final class TestCommentJudge {
         void onWaitPublish(int waitedSeconds, int maxSeconds);
     }
 
-    interface Sleeper {
-        void sleep(long ms) throws InterruptedException;
-    }
-
     interface StopSignal {
         boolean isStopped();
     }
 
     private TestCommentJudge() {}
 
-    static Verdict judge(Probe probe, Progress progress, StopSignal stop, Sleeper sleeper)
+    static Verdict judge(Probe probe, Progress progress, StopSignal stop, Clock clock)
             throws IOException, BiliBiliApiException, InterruptedException {
-        for (long waited = 0; ; ) {
-            if (stop.isStopped()) {
-                return Verdict.UNDETERMINED;
-            }
+        long startAt = clock.now();
+        while (!stop.isStopped()) {
+            //要在查询前判断：查询途中被系统冻结的话，请求多半会超时，解冻后还要再查一次才能下结论
+            boolean isLast = clock.now() - startAt >= MAX_WAIT_MS;
             IOException networkError = null;
             try {
                 Verdict verdict = probeOnce(probe);
@@ -59,20 +55,16 @@ public final class TestCommentJudge {
                 //等待时间较长，偶尔断网不应导致整个检查失败
                 networkError = e;
             }
-            if (waited >= MAX_WAIT_MS) {
+            if (isLast) {
                 if (networkError != null) {
                     throw networkError;
                 }
                 return Verdict.UNDETERMINED;
             }
-            for (long next = waited + POLL_MS; waited < next; waited += TICK_MS) {
-                progress.onWaitPublish((int) (waited / 1000), (int) (MAX_WAIT_MS / 1000));
-                sleeper.sleep(TICK_MS);
-                if (stop.isStopped()) {
-                    return Verdict.UNDETERMINED;
-                }
-            }
+            clock.waitFor(POLL_MS, TICK_MS, ignored -> progress.onWaitPublish(
+                    (int) (Math.min(clock.now() - startAt, MAX_WAIT_MS) / 1000), (int) (MAX_WAIT_MS / 1000)), stop::isStopped);
         }
+        return Verdict.UNDETERMINED;
     }
 
     private static Verdict probeOnce(Probe probe) throws IOException, BiliBiliApiException {

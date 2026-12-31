@@ -65,7 +65,7 @@ public class ReviewCommentStatusTask extends CommentOperateTask<ReviewCommentSta
             return;
         }
         BatchRunner.run(historyComments.length, interval, index -> checkOne(historyComments[index], index),
-                this::waitUnlessCancelled, new BatchRunner.Listener() {
+                this::waitUnlessCancelled, Clock.REAL, new BatchRunner.Listener() {
                     @Override
                     public void onPause(int index, int remainingSeconds) {
                         handler.onRiskControlPause(index, remainingSeconds);

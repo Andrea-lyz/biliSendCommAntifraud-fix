@@ -26,7 +26,6 @@ public class RandomCommentGenerateTask extends CommentOperateTask<RandomCommentG
         this.maxLength = maxLength;
         this.quantity = quantity;
     }
-    @SuppressWarnings("BusyWait")
     @Override
     protected void onStart(EventHandler handler) throws Throwable {
         CommentArea commentArea = commentManipulator.matchCommentArea(commentAreaLocation,account);
@@ -42,10 +41,7 @@ public class RandomCommentGenerateTask extends CommentOperateTask<RandomCommentG
             String randomChineseString = RandomChineseStringGenerator.generateRandomLengthChineseString(minLength, maxLength);
             CommentAddResult commentAddResult = commentManipulator.sendComment(randomChineseString, 0, 0, commentArea, account);
             handler.onGeneratedAndSentComment(randomChineseString,quantity,i);
-            for (int i1 = 0; i1 < 5000; i1+=10) {
-                Thread.sleep(10);
-                handler.onWaitProgress(i1);
-            }
+            Clock.REAL.waitFor(5000, Clock.SMOOTH_TICK_MS, waited -> handler.onWaitProgress((int) waited), () -> false);
             handler.onCheckingComment();
             TestCommentJudge.Verdict verdict = judgeTestComment(commentArea, commentAddResult.rpid, account, handler::onWaitPublish);
             if (verdict == TestCommentJudge.Verdict.UNDETERMINED) {

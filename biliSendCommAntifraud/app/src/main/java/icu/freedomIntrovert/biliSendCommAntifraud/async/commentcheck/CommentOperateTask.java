@@ -62,7 +62,7 @@ public  abstract class CommentOperateTask<T extends BaseEventHandler> extends Ba
                 public GeneralResponse<CommentReplyPage> asAnonymous() throws IOException {
                     return commentManipulator.getCommentReplyNoAccount(commentArea, rpid, 1);
                 }
-            }, progress, this::isStopRequested, Thread::sleep);
+            }, progress, this::isStopRequested, Clock.REAL);
             Log.i("BiliAntifraud", "event=test_comment_judged task=" + getClass().getSimpleName()
                     + " rpid=" + rpid + " verdict=" + verdict);
             return verdict;

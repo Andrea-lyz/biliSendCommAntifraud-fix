@@ -16,7 +16,7 @@ import retrofit2.Response;
 import static org.junit.Assert.*;
 
 public class BatchRunnerTest {
-    private long now;
+    private final FakeClock clock = new FakeClock();
     private long cancelAt = Long.MAX_VALUE;
     /** "index@second" of every request */
     private final List<String> calls = new ArrayList<>();
@@ -26,17 +26,17 @@ public class BatchRunnerTest {
     /** The server blocks requests for item {@code blockedIndex} until {@code blockedUntilMs}. */
     private void run(int count, long intervalMs, int blockedIndex, long blockedUntilMs, Exception error) throws Throwable {
         BatchRunner.run(count, intervalMs, index -> {
-            calls.add(index + "@" + now / 1000);
-            if (index == blockedIndex && now < blockedUntilMs) throw error;
+            calls.add(index + "@" + clock.now / 1000);
+            if (index == blockedIndex && clock.now < blockedUntilMs) throw error;
             done.add(index);
         }, ms -> {
-            if (now + ms >= cancelAt) {
-                now = cancelAt;
+            if (clock.now + ms >= cancelAt) {
+                clock.now = cancelAt;
                 return false;
             }
-            now += ms;
+            if (ms > 0) clock.sleep(ms);
             return true;
-        }, new BatchRunner.Listener() {
+        }, clock, new BatchRunner.Listener() {
             @Override public void onPause(int index, int remainingSeconds) {
                 if (remainingSeconds % 60 == 0) events.add("pause " + index + " " + remainingSeconds);
             }
@@ -68,6 +68,17 @@ public class BatchRunnerTest {
         assertEquals("slower afterwards", "22@303", calls.get(23));
         assertEquals(Arrays.asList("pause 21 300", "pause 21 240", "pause 21 180", "pause 21 120",
                 "pause 21 60", "resume 21"), events);
+    }
+
+    @Test public void timeSpentFrozenCountsTowardsThePause() throws Throwable {
+        clock.freeze(100_000, 280_000);
+        run(2, 3_000, 0, 200_000, api(-352));
+        assertEquals("not five minutes plus the time frozen", Arrays.asList("0@0", "0@300", "1@303"), calls);
+        clock.now = 0;
+        calls.clear();
+        clock.freeze(100_000, 900_000);
+        run(1, 3_000, 0, 200_000, api(-352));
+        assertEquals("retried as soon as it is thawed", Arrays.asList("0@0", "0@900"), calls);
     }
 
     @Test public void pausesGetLongerWhileStillBlocked() throws Throwable {

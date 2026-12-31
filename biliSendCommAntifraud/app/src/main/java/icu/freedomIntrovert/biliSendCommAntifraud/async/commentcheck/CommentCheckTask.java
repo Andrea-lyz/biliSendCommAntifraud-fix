@@ -139,19 +139,11 @@ public class CommentCheckTask extends CommentOperateTask<CommentCheckTask.EventH
     /**
      * @return false为等待期间被取消
      */
-    private boolean waitFor(long totalWaitTime, EventHandler handler) {
-        for (long waitTime = 0; waitTime < totalWaitTime; waitTime += 10) {
-            try {
-                Thread.sleep(10);
-                remainingWaitTime = totalWaitTime - waitTime;
-                handler.onWaitProgress(remainingWaitTime, waitTime);
-            } catch (InterruptedException ignored) {
-            }
-            if (!check) {
-                return false;
-            }
-        }
-        return true;
+    private boolean waitFor(long totalWaitTime, EventHandler handler) throws InterruptedException {
+        return Clock.REAL.waitFor(totalWaitTime, Clock.SMOOTH_TICK_MS, waited -> {
+            remainingWaitTime = totalWaitTime - waited;
+            handler.onWaitProgress(remainingWaitTime, waited);
+        }, () -> !check);
     }
 
     /**
