@@ -4,6 +4,8 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 把检查进度显示为实时更新通知，ColorOS上即流体云 -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"
@@ -31,10 +33,6 @@
             android:exported="false"
             android:label="待检查评论列表" />
 
-        <service
-            android:name=".WaitService"
-            android:foregroundServiceType="dataSync" />
-
         <activity
             android:name=".HistoryCommentActivity"
             android:exported="true"
@@ -51,7 +49,7 @@
             android:excludeFromRecents="true"
             android:exported="true"
             android:noHistory="true"
-            android:theme="@style/dialog_activity">
+            android:theme="@style/transparent_activity">
 
             <meta-data
                 android:name="android.app.lib_name"
@@ -94,7 +92,18 @@
             android:name=".CommentMonitoringService"
             android:foregroundServiceType="dataSync"/>
 
-        <receiver android:name=".CancelMonitorReceiver" />
+        <receiver
+            android:name=".live.LiveNotificationReceiver"
+            android:exported="false" />
+
+        <!-- 独立任务栈，关闭后回到打开它时的应用，而不是模块主界面 -->
+        <activity
+            android:name=".CheckResultActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity=""
+            android:theme="@style/transparent_activity.BottomPanel" />
     </application>
 
 </manifest>

@@ -3,7 +3,11 @@ package icu.freedomIntrovert.biliSendCommAntifraud.xposed;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Modifier;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
 
 /** Java reflection only; declaring classes are resolved with the supplied host loader. */
 public final class Reflect {
@@ -55,6 +59,28 @@ public final class Reflect {
             } catch (NoSuchFieldException ignored) {}
         }
         return false;
+    }
+
+    /** Values of all List-typed instance fields, ordered by field name for determinism. */
+    public static List<List<?>> instanceLists(Object object) {
+        List<Field> fields = new ArrayList<>();
+        for (Class<?> c = object.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
+            for (Field field : c.getDeclaredFields()) {
+                if (!Modifier.isStatic(field.getModifiers()) && List.class.isAssignableFrom(field.getType())) {
+                    fields.add(field);
+                }
+            }
+        }
+        fields.sort(Comparator.comparing(Field::getName));
+        List<List<?>> lists = new ArrayList<>();
+        for (Field field : fields) {
+            try {
+                field.setAccessible(true);
+                List<?> value = (List<?>) field.get(object);
+                if (value != null) lists.add(value);
+            } catch (IllegalAccessException e) { throw new IllegalStateException(e); }
+        }
+        return lists;
     }
 
     public static Object getObjectField(Object object, String name) {

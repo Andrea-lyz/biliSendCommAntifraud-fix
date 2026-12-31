@@ -20,6 +20,7 @@ import java.util.regex.Pattern;
 import icu.freedomIntrovert.async.TaskManger;
 import icu.freedomIntrovert.biliSendCommAntifraud.account.Account;
 import icu.freedomIntrovert.biliSendCommAntifraud.async.BiliBiliApiException;
+import icu.freedomIntrovert.biliSendCommAntifraud.async.commentcheck.RecheckPolicy;
 import icu.freedomIntrovert.biliSendCommAntifraud.biliApis.BiliApiService;
 import icu.freedomIntrovert.biliSendCommAntifraud.biliApis.BiliComment;
 import icu.freedomIntrovert.biliSendCommAntifraud.biliApis.CommentAddResult;
@@ -51,9 +52,13 @@ public class CommentManipulator {
     //private String deputyCookie;
 
     private CommentManipulator() {
-        this.httpClient = OkHttpUtil.getHttpClient();
+        this(OkHttpUtil.getHttpClient(), ServiceGenerator.createService(BiliApiService.class));
+    }
+
+    CommentManipulator(OkHttpClient httpClient, BiliApiService biliApiService) {
+        this.httpClient = httpClient;
         httpClientNoRedirects = new OkHttpClient.Builder().followRedirects(false).build();
-        this.biliApiService = ServiceGenerator.createService(BiliApiService.class);
+        this.biliApiService = biliApiService;
     }
 
 
@@ -136,6 +141,16 @@ public class CommentManipulator {
     }
 
     /**
+     * 无账号定位查找评论，仅一次请求。用于复核，以及评论列表里找不到时的补查
+     */
+    public BiliComment seekComment(Comment comment, Account account) throws BiliBiliApiException, IOException {
+        if (comment.root == 0) {
+            return findCommentUsingSeekRpid(comment, account, false);
+        }
+        return findCommentFromCommentReplyArea(comment, account, false);
+    }
+
+    /**
      * 查找评论
      *
      * @param account（放心，是残废cookie）
@@ -144,50 +159,57 @@ public class CommentManipulator {
      * @throws BiliBiliApiException
      */
     public BiliComment findComment(long oid, int type, long rpid, long root, Date sentTime, Account account) throws IOException, BiliBiliApiException {
-        List<BiliComment> replies;
         if (root == 0) {
-            //已改用新的main api，旧版翻页api已被和谐
-            MainApiCommentPage page = biliApiService
-                    .getCommentMainPage(getBuvid3Cookie(account.cookie), oid, type,
-                            2, PaginationStr.INITIAL, null)
-                    .success("获取评论列表失败");
-            replies = page.replies;
-            //置顶评论要考虑
-            if (page.top_replies != null) {
-                for (BiliComment topReply : page.top_replies) {
-                    if (topReply.rpid == rpid) {
-                        return topReply;
-                    }
-                }
-            }
-            //不使用where(true)死循环，避免意外情况导致死循环调用api
-            for (int i = 0; i < 30; i++) {
-                if (replies != null && replies.size() > 0) {
-                    for (BiliComment reply : replies) {
-                        if (reply.rpid == rpid) {
-                            return reply;
-                        }
-                        //到特定时间戳截止
-                        if (reply.ctime < (sentTime.getTime() / 1000)) {
-                            System.out.printf("到达评论 『%s』 其发送日期 %s < %s 终止查找\n",
-                                    CommentUtil.omitComment(reply.content.message, 50),
-                                    reply.ctime, sentTime.getTime() / 1000);
-                            return null;
-                        }
-                    }
-                }
-                if (page.cursor.pagination_reply != null && page.cursor.pagination_reply.next_offset != null) {
-                    page = biliApiService.getCommentMainPage(getBuvid3Cookie(account.cookie), oid, type,
-                            2, new PaginationStr(page.cursor.pagination_reply.next_offset).toJson(), null).data();
-                } else {
-                    return null;
-                }
-            }
-            throw new IOException("啊？！翻页超过30页了，你所发布的评论是否太久远了？或者程序因特殊原因陷入了死循环");
+            BiliComment found = findRootCommentFromList(oid, type, rpid, sentTime, account);
+            //无账号的评论列表现在只给最新的3条且不能翻页，列表里没有不代表不可见，需要定位再查一次
+            return found != null ? found : findCommentUsingSeekRpid(oid, type, rpid, account, false);
         } else {
             //楼中楼评论
             return findCommentFromCommentReplyArea(oid, type, rpid, root, account, false);
         }
+    }
+
+    private BiliComment findRootCommentFromList(long oid, int type, long rpid, Date sentTime, Account account) throws IOException, BiliBiliApiException {
+        List<BiliComment> replies;
+        //已改用新的main api，旧版翻页api已被和谐
+        MainApiCommentPage page = biliApiService
+                .getCommentMainPage(getBuvid3Cookie(account.cookie), oid, type,
+                        2, PaginationStr.INITIAL, null)
+                .success("获取评论列表失败");
+        replies = page.replies;
+        //置顶评论要考虑
+        if (page.top_replies != null) {
+            for (BiliComment topReply : page.top_replies) {
+                if (topReply.rpid == rpid) {
+                    return topReply;
+                }
+            }
+        }
+        //不使用where(true)死循环，避免意外情况导致死循环调用api
+        for (int i = 0; i < 30; i++) {
+            if (replies != null && replies.size() > 0) {
+                for (BiliComment reply : replies) {
+                    if (reply.rpid == rpid) {
+                        return reply;
+                    }
+                    //到特定时间戳截止
+                    if (reply.ctime < (sentTime.getTime() / 1000)) {
+                        System.out.printf("到达评论 『%s』 其发送日期 %s < %s 终止查找\n",
+                                CommentUtil.omitComment(reply.content.message, 50),
+                                reply.ctime, sentTime.getTime() / 1000);
+                        return null;
+                    }
+                }
+            }
+            if (page.cursor.pagination_reply != null && page.cursor.pagination_reply.next_offset != null) {
+                page = biliApiService.getCommentMainPage(getBuvid3Cookie(account.cookie), oid, type,
+                        2, new PaginationStr(page.cursor.pagination_reply.next_offset).toJson(), null).data();
+                replies = page.replies;
+            } else {
+                return null;
+            }
+        }
+        throw new IOException("啊？！翻页超过30页了，你所发布的评论是否太久远了？或者程序因特殊原因陷入了死循环");
     }
 
     public BiliComment findCommentFromCommentReplyArea(Comment comment, Account account, boolean isLogin) throws BiliBiliApiException, IOException {
@@ -209,7 +231,10 @@ public class CommentManipulator {
         if (!body.isSuccess()) {
             throw new BiliBiliApiException(body, "根评论被删除或ShadowBan等，无法获取回复列表");
         }
-        List<BiliComment> comments = new ArrayList<>(body.data.replies);
+        List<BiliComment> comments = new ArrayList<>();
+        if (body.data.replies != null) {
+            comments.addAll(body.data.replies);
+        }
         //有可能被顶置，所以把这个弄一起
         if (body.data.top_replies != null) {
             comments.addAll(body.data.top_replies);
@@ -232,19 +257,14 @@ public class CommentManipulator {
     }
 
     public BiliComment findCommentUsingSeekRpid(Comment comment, Account account, boolean hasAccount) throws IOException, BiliBiliApiException {
-        System.out.println("我调用了");
+        return findCommentUsingSeekRpid(comment.commentArea.oid, comment.commentArea.type, comment.rpid, account, hasAccount);
+    }
+
+    public BiliComment findCommentUsingSeekRpid(long oid, int type, long rpid, Account account, boolean hasAccount) throws IOException, BiliBiliApiException {
         String cookie = account.cookie;
-        CommentArea commentArea = comment.commentArea;
-        GeneralResponse<MainApiCommentPage> body;
-        if (hasAccount) {
-            body = biliApiService.getCommentMainPage(cookie, commentArea.oid,
-                    commentArea.type, BiliApiService.COMMENT_SORT_MODE_TIME,
-                    PaginationStr.INITIAL, comment.rpid).exe();
-        } else {
-            body = biliApiService.getCommentMainPage(getBuvid3Cookie(cookie), commentArea.oid,
-                    commentArea.type, BiliApiService.COMMENT_SORT_MODE_TIME,
-                    PaginationStr.INITIAL, comment.rpid).exe();
-        }
+        GeneralResponse<MainApiCommentPage> body = biliApiService.getCommentMainPage(
+                hasAccount ? cookie : getBuvid3Cookie(cookie), oid, type,
+                BiliApiService.COMMENT_SORT_MODE_TIME, PaginationStr.INITIAL, rpid).exe();
 
         if (body.isSuccess()) {
             List<BiliComment> comments = body.data.replies;
@@ -253,12 +273,12 @@ public class CommentManipulator {
             }
 
             for (BiliComment gotAComment : comments) {
-                if (gotAComment.rpid == comment.rpid) {
+                if (gotAComment.rpid == rpid) {
                     return gotAComment;
                 }
                 if (gotAComment.replies != null){
                     for (BiliComment reply : gotAComment.replies) {
-                        if (reply.rpid == comment.rpid){
+                        if (reply.rpid == rpid){
                             return reply;
                         }
                     }
@@ -271,7 +291,7 @@ public class CommentManipulator {
                 return null;
             }
             for (BiliComment aTopComment : topReplies) {
-                if (aTopComment.rpid == comment.rpid) {
+                if (aTopComment.rpid == rpid) {
                     return aTopComment;
                 }
             }
@@ -523,6 +543,9 @@ public class CommentManipulator {
 
     /**
      * 快速检测根评论（根评论）状态
+     * <p>
+     * 不带cookie的请求连续约20次就会被风控拦截（-352），与间隔无关，所以先用带buvid3的评论列表定位，
+     * 找不到时才用它来区分审核中与ShadowBan
      *
      * @param historyComment
      * @param account
@@ -537,23 +560,22 @@ public class CommentManipulator {
         GeneralResponse<CommentReplyPage> grH = getCommentReplyHasAccount(commentArea, rpid, 1, account);
         if (grH.isSuccess()) {
             BiliComment rootComment = grH.data.root;
+            BiliComment foundComment = findCommentUsingSeekRpid(historyComment, account, false);
+            if (foundComment != null) {
+                if (rootComment.invisible) {
+                    //评论invisible
+                    return updateHistoryComment(foundComment, HistoryComment.STATE_INVISIBLE, historyComment);
+                } else {
+                    //评论正常
+                    return updateHistoryComment(foundComment, HistoryComment.STATE_NORMAL, historyComment);
+                }
+            }
             GeneralResponse<CommentReplyPage> grN = getCommentReplyNoAccount(commentArea, rpid, 1);
             if (grN.isSuccess()) {
-                BiliComment foundComment = findCommentUsingSeekRpid(historyComment, account, false);
-                if (foundComment == null) {
-                    //评论疑似审核中
-                    return updateHistoryComment(null, HistoryComment.STATE_UNDER_REVIEW, historyComment);
-                } else {
-                    if (rootComment.invisible) {
-                        //评论invisible
-                        return updateHistoryComment(foundComment, HistoryComment.STATE_INVISIBLE, historyComment);
-                    } else {
-                        //评论正常
-                        return updateHistoryComment(foundComment, HistoryComment.STATE_NORMAL, historyComment);
-                    }
-                }
+                //评论疑似审核中
+                return updateHistoryComment(null, HistoryComment.STATE_UNDER_REVIEW, historyComment);
             } else if (GeneralResponse.isCommentUnavailable(grN.code)) {
-                return updateHistoryComment(rootComment, HistoryComment.STATE_SHADOW_BAN, historyComment);
+                return updateHistoryComment(rootComment, hiddenState(rootComment, historyComment), historyComment);
             } else {
                 throw new BiliBiliApiException(grN, "无账号获取评论回复页失败");
             }
@@ -568,28 +590,37 @@ public class CommentManipulator {
     }
 
     public HistoryComment recheckReplyCommentState(HistoryComment historyComment, Account account) throws BiliBiliApiException, IOException, RootCommentDeadException {
+        //不登录seek_rpid查找评论，找到了就不需要再检查根评论，以减少不带cookie的请求
+        BiliComment foundReply = null;
+        BiliBiliApiException seekError = null;
+        try {
+            foundReply = findCommentFromCommentReplyArea(historyComment, account, false);
+        } catch (BiliBiliApiException e) {
+            //可能是根评论失效或评论区关闭，由下面检查根评论来确定
+            seekError = e;
+        }
+        if (foundReply != null) {
+            if (foundReply.invisible) {
+                //回复评论invisible
+                return updateHistoryComment(foundReply, HistoryComment.STATE_INVISIBLE, historyComment);
+            } else {
+                //回复评论正常
+                return updateHistoryComment(foundReply, HistoryComment.STATE_NORMAL, historyComment);
+            }
+        }
         GeneralResponse<CommentReplyPage> gr = getCommentReplyNoAccount(historyComment.commentArea, historyComment.root, 1);
         if (gr.isSuccess()) {
-            //不登录seek_rpid查找评论
-            BiliComment foundReply = findCommentFromCommentReplyArea(historyComment, account, false);
-            if (foundReply != null) {
-                if (foundReply.invisible) {
-                    //回复评论invisible
-                    return updateHistoryComment(foundReply, HistoryComment.STATE_INVISIBLE, historyComment);
-                } else {
-                    //回复评论正常
-                    return updateHistoryComment(foundReply, HistoryComment.STATE_NORMAL, historyComment);
-                }
+            if (seekError != null) {
+                throw seekError;
+            }
+            //登录seek_rpid查找评论
+            BiliComment foundReplyHasAcc = findCommentFromCommentReplyArea(historyComment, account, true);
+            if (foundReplyHasAcc != null) {
+                //回复评论ShadowBan，或者刚发布还没公开
+                return updateHistoryComment(foundReplyHasAcc, hiddenState(foundReplyHasAcc, historyComment), historyComment);
             } else {
-                //登录seek_rpid查找评论
-                BiliComment foundReplyHasAcc = findCommentFromCommentReplyArea(historyComment, account, true);
-                if (foundReplyHasAcc != null) {
-                    //回复评论ShadowBan
-                    return updateHistoryComment(foundReplyHasAcc, HistoryComment.STATE_SHADOW_BAN, historyComment);
-                } else {
-                    //回复评论被删除
-                    return updateHistoryComment(null, HistoryComment.STATE_DELETED, historyComment);
-                }
+                //回复评论被删除
+                return updateHistoryComment(null, HistoryComment.STATE_DELETED, historyComment);
             }
         } else if (GeneralResponse.isCommentUnavailable(gr.code)) {//根评论挂了
             throw new RootCommentDeadException(historyComment.root, gr);
@@ -598,6 +629,12 @@ public class CommentManipulator {
         } else {
             throw new BiliBiliApiException(gr, "获取评论回复页失败");
         }
+    }
+
+    private static String hiddenState(BiliComment accountView, HistoryComment historyComment) {
+        boolean everPublic = HistoryComment.STATE_NORMAL.equals(historyComment.firstState)
+                || HistoryComment.STATE_NORMAL.equals(historyComment.lastState);
+        return RecheckPolicy.hiddenState(accountView, historyComment.ageMs(), everPublic);
     }
 
     public static HistoryComment updateHistoryComment(BiliComment biliComment, String state, HistoryComment historyComment) {

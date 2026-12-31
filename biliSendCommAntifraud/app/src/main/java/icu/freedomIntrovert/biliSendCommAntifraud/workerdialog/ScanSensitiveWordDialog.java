@@ -1,7 +1,6 @@
 package icu.freedomIntrovert.biliSendCommAntifraud.workerdialog;
 
 import android.annotation.SuppressLint;
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.text.Spannable;
@@ -14,18 +13,26 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 
+import icu.freedomIntrovert.biliSendCommAntifraud.CheckReport;
 import icu.freedomIntrovert.biliSendCommAntifraud.DialogUtil;
+import icu.freedomIntrovert.biliSendCommAntifraud.TaskReports;
 import icu.freedomIntrovert.biliSendCommAntifraud.R;
 import icu.freedomIntrovert.biliSendCommAntifraud.VoidDialogInterfaceOnClickListener;
 import icu.freedomIntrovert.biliSendCommAntifraud.account.Account;
 import icu.freedomIntrovert.biliSendCommAntifraud.account.AccountManger;
+import icu.freedomIntrovert.biliSendCommAntifraud.async.commentcheck.OriginalCommentState;
+import icu.freedomIntrovert.biliSendCommAntifraud.async.commentcheck.CommentOperateTask;
 import icu.freedomIntrovert.biliSendCommAntifraud.async.commentcheck.SensitiveScannerTask;
 import icu.freedomIntrovert.biliSendCommAntifraud.comment.bean.Comment;
 import icu.freedomIntrovert.biliSendCommAntifraud.comment.bean.CommentArea;
 import icu.freedomIntrovert.biliSendCommAntifraud.comment.bean.SensitiveScanResult;
+import icu.freedomIntrovert.biliSendCommAntifraud.live.LiveTask;
+import icu.freedomIntrovert.biliSendCommAntifraud.live.TestCommentProgress;
 
 public class ScanSensitiveWordDialog {
 
@@ -39,7 +46,7 @@ public class ScanSensitiveWordDialog {
             return;
         }
         AtomicInteger selected = new AtomicInteger(0);
-        new AlertDialog.Builder(context)
+        DialogUtil.builder(context)
                 .setTitle("请选择进行敏感扫描的评论区")
                 .setSingleChoiceItems(new String[]{"自己的评论区",
                                 "使用小号转发动态生成新评论区（用完删除转发）",
@@ -75,9 +82,20 @@ public class ScanSensitiveWordDialog {
     }
 
     private static void toScan(Context context, Comment comment, Account forwardDynamicAccount, CommentArea commentArea, CallBack callBack) {
-        SensitiveScannerTask sensitiveScannerTask = new SensitiveScannerTask(context, comment,
-                forwardDynamicAccount, commentArea, new ScanEventHandler(context, comment, callBack));
-        sensitiveScannerTask.execute();
+        run(context, comment, callBack, eventHandler ->
+                new SensitiveScannerTask(context, comment, forwardDynamicAccount, commentArea, eventHandler));
+    }
+
+    static void run(Context context, Comment comment, CallBack callBack,
+                    Function<SensitiveScannerTask.EventHandler, CommentOperateTask<?>> taskFactory) {
+        ScanEventHandler eventHandler = new ScanEventHandler(context, comment, callBack);
+        CommentOperateTask<?> task = taskFactory.apply(eventHandler);
+        eventHandler.live = LiveTask.start(context, comment.rpid, eventHandler.progress.working("正在准备", "准备中"), () -> {
+            eventHandler.buttonStop.setEnabled(false);
+            task.requestStop();
+        });
+        eventHandler.buttonStop.setOnClickListener(v -> eventHandler.live.cancel());
+        task.execute();
     }
 
     private static class ScanEventHandler implements SensitiveScannerTask.EventHandler {
@@ -90,29 +108,38 @@ public class ScanSensitiveWordDialog {
         private final TextView txv_scanning_status;
         private final TextView txv_scanning_progress;
         Button buttonClose;
+        final Button buttonStop;
         private final ForegroundColorSpan greenSpan;
         private final ForegroundColorSpan redSpan;
         private final ForegroundColorSpan yellowSpan;
         private final ForegroundColorSpan blueSpan;
         private final CallBack callBack;
         private final Context context;
+        private final TestCommentProgress progress;
+        /** 离开页面后接着显示进度 */
+        private LiveTask live;
+        private int step = 0;
+        private SensitiveScanResult result;
 
         public ScanEventHandler(Context context, Comment comment, CallBack callBack) {
             this.comment = comment;
             this.callBack = callBack;
             this.context = context;
-            View dialogView = View.inflate(context, R.layout.dialog_scanning_sensitive_word, null);
+            this.progress = new TestCommentProgress("扫描敏感词", comment.omitCommentText(60));
+            View dialogView = DialogUtil.inflate(context, R.layout.dialog_scanning_sensitive_word);
             txv_comment_content = dialogView.findViewById(R.id.txv_scanning_result_of_sensitive_world);
             pb_scanning_ssw = dialogView.findViewById(R.id.prog_scanning_ssw);
             pb_wait = dialogView.findViewById(R.id.prog_wait);
             txv_scanning_status = dialogView.findViewById(R.id.txv_scanning_status);
             txv_scanning_progress = dialogView.findViewById(R.id.txv_scanning_progress);
-            this.dialog = new AlertDialog.Builder(context)
+            this.dialog = DialogUtil.builder(context)
                     .setTitle("正在扫描敏感词……")
                     .setView(dialogView)
                     .setCancelable(false)
                     .setPositiveButton("关闭", null)
+                    .setNegativeButton("停止扫描", null)
                     .show();
+            buttonStop = dialog.getButton(DialogInterface.BUTTON_NEGATIVE);
             buttonClose = dialog.getButton(DialogInterface.BUTTON_POSITIVE);
             buttonClose.setEnabled(false);
             commentText = this.comment.comment;
@@ -126,19 +153,41 @@ public class ScanSensitiveWordDialog {
 
         @Override
         public void onCommentAccountNotFound(long uid) {
+            live.close();
             dialog.dismiss();
             Toast.makeText(context, "评论用户不存在，UID：" + uid, Toast.LENGTH_SHORT).show();
         }
 
         @Override
         public void onNotSetForwardDynamic() {
+            live.close();
             dialog.dismiss();
             Toast.makeText(context, "你未设置被转发动态，请到主页设置（返回历史评论来扫描）", Toast.LENGTH_SHORT).show();
         }
 
         @Override
+        public void onRecheckingOriginal() {
+            txv_scanning_status.setText("正在复查原评论……");
+            live.update(progress.working("正在复查原评论", "复查中"));
+        }
+
+        @Override
+        public void onOriginalNotHidden(OriginalCommentState state) {
+            live.finish(TaskReports.notHidden(state));
+            dialog.setTitle("扫描终止");
+            txv_scanning_status.setText(state.stopReason);
+            pb_wait.setIndeterminate(false);
+            buttonClose.setEnabled(true);
+            buttonStop.setEnabled(false);
+            if (callBack != null) {
+                callBack.onScanComplete(comment);
+            }
+        }
+
+        @Override
         public void onCheckingCommentFullText(long waitTime) {
             txv_scanning_status.setText(String.format("正在检查全文(等待%sms后检查评论)……", waitTime));
+            live.update(progress.working("正在发送全文", "发送中"));
             SpannableStringBuilder stringBuilder = new SpannableStringBuilder(commentText);
             stringBuilder.setSpan(yellowSpan, 0, commentText.length(), SpannableStringBuilder.SPAN_INCLUSIVE_INCLUSIVE);
             txv_comment_content.setText(stringBuilder);
@@ -150,12 +199,15 @@ public class ScanSensitiveWordDialog {
             SpannableStringBuilder builder = new SpannableStringBuilder(commentText);
             builder.setSpan(greenSpan, 0, commentText.length(), Spannable.SPAN_INCLUSIVE_INCLUSIVE);
             txv_comment_content.setText(builder);
-            txv_scanning_status.setText("评论全文正常（在评论区:" + commentArea.sourceId + ")，请检查评论区是否戒严或者评论是否仅在那个评论区被ban？");
+            CheckReport report = TaskReports.fullTextNormal(commentArea.sourceId);
+            live.finish(report);
+            txv_scanning_status.setText(report.message);
             dialog.setTitle("扫描终止");
             pb_scanning_ssw.setMax(1);
             pb_scanning_ssw.setProgress(1);
             pb_wait.setIndeterminate(false);
             buttonClose.setEnabled(true);
+            buttonStop.setEnabled(false);
         }
 
         @Override
@@ -163,8 +215,10 @@ public class ScanSensitiveWordDialog {
             if (max >= 0) {
                 pb_wait.setIndeterminate(false);
                 pb_wait.setMax(max);
+                live.update(progress.waiting("稍后检查测试评论", max, System.currentTimeMillis()));
             } else {
                 pb_wait.setIndeterminate(true);
+                live.update(progress.checking());
             }
         }
 
@@ -176,6 +230,7 @@ public class ScanSensitiveWordDialog {
         @Override
         public void onForwardDynamic() {
             txv_scanning_status.setText("正在使用小号转发动态以创建新的干净评论区……");
+            live.update(progress.working("正在用小号转发动态", "准备中"));
         }
 
         @SuppressLint("SetTextI18n")
@@ -187,6 +242,7 @@ public class ScanSensitiveWordDialog {
         @Override
         public void onDeleteForwardedDynamic(String dynRid) {
             txv_scanning_status.setText("正在删除小号转发的动态……");
+            live.update(progress.working("正在删除小号转发的动态", "收尾中"));
         }
 
         @Override
@@ -197,6 +253,8 @@ public class ScanSensitiveWordDialog {
             builder.setSpan(blueSpan, splitLeftPosition, splitRightPosition, Spannable.SPAN_INCLUSIVE_INCLUSIVE);
             txv_comment_content.setText(builder);
             txv_scanning_status.setText(String.format("发送评论&等待%sms……", waitTime));
+            progress.setStep(++step, SensitiveScannerTask.estimateSteps(commentText.length()));
+            live.update(progress.working("正在发送测试评论", "发送中"));
         }
 
         @Override
@@ -205,21 +263,50 @@ public class ScanSensitiveWordDialog {
             pb_scanning_ssw.setProgress(currProgress);
             txv_scanning_progress.setText(String.format("%s/%s", currProgress, max));
             txv_scanning_status.setText("检查评论……");
+            live.update(progress.checking());
         }
 
         @Override
         public void onCheckResult(SensitiveScanResult result) {
+            this.result = result;
             SpannableStringBuilder spannableStringBuilder = new SpannableStringBuilder(commentText);
             spannableStringBuilder.setSpan(greenSpan, 0, result.normalPosition, Spannable.SPAN_INCLUSIVE_INCLUSIVE);
-            System.out.println(result.unusualPosition);
             spannableStringBuilder.setSpan(redSpan, result.normalPosition, result.unusualPosition, Spannable.SPAN_INCLUSIVE_INCLUSIVE);
             txv_comment_content.setText(spannableStringBuilder);
             txv_scanning_status.setText("检查完成，即将进行下一检查");
         }
 
+        @SuppressLint("SetTextI18n")
+        @Override
+        public void onWaitPublish(int waitedSeconds, int maxSeconds) {
+            txv_scanning_status.setText("测试评论还未公开，已等待" + waitedSeconds + "秒，最多" + maxSeconds
+                    + "秒。B站现在通常要几分钟才公开新评论，每一步都要等");
+            pb_wait.setIndeterminate(false);
+            pb_wait.setMax(maxSeconds);
+            pb_wait.setProgress(waitedSeconds);
+            live.update(progress.waitingPublish(waitedSeconds, maxSeconds, System.currentTimeMillis()));
+        }
+
+        @Override
+        public void onScanAborted(boolean byUser) {
+            CheckReport report = TaskReports.scanUndetermined();
+            if (byUser) {
+                live.close();
+            } else {
+                live.finish(report);
+            }
+            dialog.setTitle("扫描中止");
+            txv_scanning_status.setText(byUser ? "已停止扫描，结果未保存" : report.message);
+            pb_wait.setIndeterminate(false);
+            buttonClose.setEnabled(true);
+            buttonStop.setEnabled(false);
+        }
+
         @Override
         public void onScanComplete() {
+            live.finish(TaskReports.scanned(commentText, result));
             dialog.setTitle("扫描已完成");
+            buttonStop.setEnabled(false);
             txv_scanning_status.setText("扫描结束！（红色部分不是敏感词，只是粗略位置！）");
             buttonClose.setEnabled(true);
             buttonClose.setOnClickListener(v -> dialog.dismiss());
@@ -231,8 +318,11 @@ public class ScanSensitiveWordDialog {
 
         @Override
         public void onError(Throwable th) {
+            live.finish(TaskReports.failed("敏感词扫描", CheckReport.error(th)));
             dialog.dismiss();
-            DialogUtil.dialogError(context, th);
+            if (DialogUtil.canShow(context)) {
+                DialogUtil.dialogError(context, th);
+            }
         }
     }
 

@@ -1,7 +1,6 @@
 package icu.freedomIntrovert.biliSendCommAntifraud;
 
 
-import android.app.ProgressDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
@@ -36,6 +35,7 @@ import java.util.concurrent.Executors;
 
 import icu.freedomIntrovert.biliSendCommAntifraud.db.StatisticsDBOpenHelper;
 import icu.freedomIntrovert.biliSendCommAntifraud.comment.bean.MartialLawCommentArea;
+import icu.freedomIntrovert.biliSendCommAntifraud.view.ProgressBarDialog;
 
 public class MartialLawCommentAreaListActivity extends AppCompatActivity {
     private static final int REQUEST_CODE_EXPORT = 2;
@@ -66,11 +66,7 @@ public class MartialLawCommentAreaListActivity extends AppCompatActivity {
         super.onActivityResult(requestCode, resultCode, data);
         switch (requestCode) {
             case REQUEST_CODE_EXPORT:
-                ProgressDialog progressDialog = new ProgressDialog(context);
-                progressDialog.setProgressStyle(ProgressDialog.STYLE_SPINNER);
-                progressDialog.setMessage("保存文件中");
-                progressDialog.setCancelable(false);
-                progressDialog.show();
+                ProgressBarDialog progressDialog = DialogUtil.showProgress(context, "保存文件中", false);
                 new Thread(new Runnable() {
                     @Override
                     public void run() {
@@ -113,11 +109,7 @@ public class MartialLawCommentAreaListActivity extends AppCompatActivity {
                 }).start();
                 break;
             case REQUEST_CODE_IMPORT:
-                ProgressDialog progressDialog1 = new ProgressDialog(context);
-                progressDialog1.setProgressStyle(ProgressDialog.STYLE_SPINNER);
-                progressDialog1.setMessage("导入数据中");
-                progressDialog1.setCancelable(false);
-                progressDialog1.show();
+                ProgressBarDialog progressDialog1 = DialogUtil.showProgress(context, "导入数据中", false);
                 Executor executor = Executors.newSingleThreadExecutor();
                 executor.execute(new Runnable() {
                     @Override

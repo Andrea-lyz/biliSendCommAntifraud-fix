@@ -1,6 +1,5 @@
 package icu.freedomIntrovert.biliSendCommAntifraud.comment.bean;
 
-import android.text.TextUtils;
 
 import androidx.annotation.NonNull;
 
@@ -82,9 +81,29 @@ public class HistoryComment extends Comment{
         this.lastCheckDate = lastCheckDate;
     }
 
+    /**
+     * 评论已正常时，“仅在此评论区被ban”和“在任何评论区都被ban”都不再成立，只保留“评论区没有戒严”
+     */
+    public void clearOutdatedCheckedArea() {
+        if (STATE_NORMAL.equals(lastState) && (checkedArea == CHECKED_ONLY_BANNED_IN_THIS_AREA
+                || checkedArea == CHECKED_NOT_ONLY_BANNED_IN_THIS_AREA)) {
+            checkedArea = CHECKED_NOT_MARTIAL_LAW;
+        }
+    }
+
     public HistoryComment(Comment original) {
         super(original.commentArea, original.rpid, original.parent, original.root,
                 original.comment, original.pictures, original.date,original.uid);
+    }
+
+    /**
+     * 首次得出结论时调用，得到的记录可以直接存进历史。检查时间是现在，不是开始检查的时间，中间可能复核过几次，或者被系统冻结过
+     */
+    public static HistoryComment concluded(Comment comment, String state) {
+        HistoryComment historyComment = new HistoryComment(comment);
+        historyComment.setFirstStateAndCurrentState(state);
+        historyComment.lastCheckDate = new Date();
+        return historyComment;
     }
 
     public String getFormatLastCheckDateFor_yMd() {
@@ -103,7 +122,7 @@ public class HistoryComment extends Comment{
 
 
     public static String getStateDesc(String state) {
-        if (TextUtils.isEmpty(state)) {
+        if (state == null || state.isEmpty()) {
             return "无";
         }
         switch (state) {

@@ -15,6 +15,8 @@ public class NotificationService {
     public static final String CHANNEL_BACKGROUND_TASK = "BACKGROUND_TASK";
     //后台任务结果（等待完毕、评论监控到状态改变）
     public static final String CHANNEL_BACKGROUND_TASK_RESULT = "BACKGROUND_TASK_RESULT";
+    //实时进度。重要性为MIN的渠道不能显示为流体云（实时更新），而已创建的渠道无法调高，所以另建一个
+    public static final String CHANNEL_LIVE_PROGRESS = "LIVE_PROGRESS";
     private static NotificationService instance;
     public final NotificationManager notificationManager;
     private final SharedPreferences preferences;
@@ -45,9 +47,16 @@ public class NotificationService {
                     "后台任务结果",
                     NotificationManager.IMPORTANCE_HIGH
             );
-            channel.setDescription("等待完毕、评论监控到状态改变等");
+            channel.setDescription("评论的检查结果、监控到状态改变等");
             channel.enableVibration(true);
 
+            notificationManager.createNotificationChannel(channel);
+            channel = new NotificationChannel(
+                    CHANNEL_LIVE_PROGRESS,
+                    "实时进度",
+                    NotificationManager.IMPORTANCE_LOW
+            );
+            channel.setDescription("检查评论的进度，支持的系统上显示为流体云（实时通知）");
             notificationManager.createNotificationChannel(channel);
         }
     }

@@ -1,6 +1,5 @@
 package icu.freedomIntrovert.biliSendCommAntifraud;
 
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
@@ -14,10 +13,12 @@ import androidx.appcompat.app.AppCompatActivity;
 import java.util.ArrayList;
 import java.util.Date;
 
+import icu.freedomIntrovert.biliSendCommAntifraud.async.commentcheck.CommentCheckTask;
 import icu.freedomIntrovert.biliSendCommAntifraud.comment.bean.Comment;
 import icu.freedomIntrovert.biliSendCommAntifraud.comment.bean.CommentArea;
 import icu.freedomIntrovert.biliSendCommAntifraud.comment.bean.HistoryComment;
 import icu.freedomIntrovert.biliSendCommAntifraud.db.StatisticsDBOpenHelper;
+import icu.freedomIntrovert.biliSendCommAntifraud.live.LiveJob;
 import icu.freedomIntrovert.biliSendCommAntifraud.xposed.hooks.Utils;
 
 public class ByXposedLaunchedActivity extends AppCompatActivity {
@@ -29,14 +30,21 @@ public class ByXposedLaunchedActivity extends AppCompatActivity {
     private Context context;
     private StatisticsDBOpenHelper statisticsDBOpenHelper;
     private Config config;
+    private boolean checkInBackground;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
+        //清单里的主题是全透明的，在后台检查时直接关闭，不会闪一下。只有弹窗才需要对话框主题
+        boolean checkInBackground = LiveJob.isAvailable(this);
+        if (!checkInBackground) {
+            setTheme(R.style.dialog_activity);
+        }
         super.onCreate(savedInstanceState);
         supportRequestWindowFeature(Window.FEATURE_NO_TITLE);
         setContentView(R.layout.activity_by_xposed_launched);
         context = this;
         config = Config.getInstance(context);
+        this.checkInBackground = checkInBackground;
 
         Intent intent = getIntent();
         Bundle extras = intent.getExtras();
@@ -75,7 +83,19 @@ public class ByXposedLaunchedActivity extends AppCompatActivity {
         Comment comment = new Comment(commentArea, rpid, parent, root, commentText, pictures, new Date(ctime * 1000), uid);
         //插入待检查评论，要是检查出问题可以回来检查
         statisticsDBOpenHelper.insertPendingCheckComment(comment);
-        new DialogCommCheckWorker(context).checkComment(comment, true, clientCookies, dialog -> finish());
+        startCheck(comment, true, clientCookies);
+    }
+
+    private void startCheck(Comment comment, boolean needWait, ArrayList<String> clientCookies) {
+        if (checkInBackground) {
+            CommentMonitoringService.startCheck(context, comment.rpid,
+                    needWait ? CommentCheckTask.WAIT_BY_CONFIG : 0, clientCookies);
+            //必须关闭：自己在前台时，系统不会显示自己的流体云
+            finish();
+            overridePendingTransition(0, 0);
+        } else {
+            new DialogCommCheckWorker(context).checkComment(comment, needWait, clientCookies, dialog -> finish());
+        }
     }
 
     private void resumeCheckComment(long rpid, ArrayList<String> clientCookies) {
@@ -85,7 +105,7 @@ public class ByXposedLaunchedActivity extends AppCompatActivity {
                     "你应该删除了该待检查评论或已在待检查评论列表检查过了", rpid));
             return;
         }
-        new DialogCommCheckWorker(context).checkComment(comment, false, clientCookies, dialog -> finish());
+        startCheck(comment, false, clientCookies);
     }
 
     private void saveSensitiveComment(Bundle extras) {
@@ -96,10 +116,8 @@ public class ByXposedLaunchedActivity extends AppCompatActivity {
         String toast = extras.getString("toast_message");
         long uid = extras.getLong("uid", 0L);
         CommentArea commentArea = new CommentArea(oid, sourceId != null ? sourceId : "null", type);
-        HistoryComment historyComment = new HistoryComment(new Comment(commentArea,
-                -System.currentTimeMillis(), 0, 0, commentText, null, new Date(), uid));
-        historyComment.setFirstStateAndCurrentState(HistoryComment.STATE_SENSITIVE);
-        statisticsDBOpenHelper.insertHistoryComment(historyComment);
+        statisticsDBOpenHelper.insertHistoryComment(HistoryComment.concluded(new Comment(commentArea,
+                -System.currentTimeMillis(), 0, 0, commentText, null, new Date(), uid), HistoryComment.STATE_SENSITIVE));
         Toast.makeText(context,
                 toast != null && !toast.isEmpty() ? toast : "评论包含敏感词，已保存到历史记录",
                 Toast.LENGTH_LONG).show();
@@ -131,10 +149,11 @@ public class ByXposedLaunchedActivity extends AppCompatActivity {
     }
 
     private void dialogMessageAndExit(String title, String message) {
-        new AlertDialog.Builder(context)
+        DialogUtil.builder(context)
                 .setTitle(title)
                 .setMessage(message)
-                .setNegativeButton("关闭", (dialog, which) -> finish())
+                .setPositiveButton("关闭", null)
+                .setOnDismissListener(dialog -> finish())
                 .show();
     }
 

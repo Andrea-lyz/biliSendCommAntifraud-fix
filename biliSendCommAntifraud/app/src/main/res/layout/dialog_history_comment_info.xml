@@ -1,199 +1,174 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:paddingTop="18dp"
-    android:paddingHorizontal="20dp"
-    android:orientation="vertical">
+    android:layout_height="wrap_content">
 
-        <LinearLayout
+    <LinearLayout
+        style="@style/DialogForm">
+
+        <TableLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical">
+            android:shrinkColumns="1">
 
-            <TableLayout
+            <TableRow style="@style/DialogInfoRow">
+
+                <TextView
+                    style="@style/DialogInfoLabel"
+                    android:text="评论内容" />
+
+                <TextView
+                    android:id="@+id/txv_comment_content"
+                    style="@style/DialogInfoValue" />
+            </TableRow>
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rv_pictures"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:shrinkColumns="1">
+                android:layout_height="wrap_content" />
 
-                <TableRow android:layout_marginVertical="5dp">
+            <TableRow style="@style/DialogInfoRow">
 
-                    <TextView
-                        android:id="@+id/txv_copy_comment"
-                        android:foreground="?selectableItemBackground"
-                        android:text="评论内容" />
+                <TextView
+                    style="@style/DialogInfoLabel"
+                    android:text="最后状态" />
 
-                    <TextView
-                        android:id="@+id/txv_comment_content"
-                        android:layout_marginLeft="10dp"
-                        android:textIsSelectable="true" />
-                </TableRow>
-                <!--<TableRow android:layout_height="150dp"
-                    android:layout_marginVertical="5dp">
-                    <TextView
-                        android:foreground="?selectableItemBackground"
-                        android:text="图片" />
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/rv_pictures"
-                    android:layout_marginLeft="10dp"
-                    android:layout_width="match_parent"
-                    android:layout_height="150dp"/>
-                </TableRow>-->
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/rv_pictures"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"/>
-                <TableRow android:layout_marginVertical="5dp">
+                <TextView
+                    android:id="@+id/txv_last_state"
+                    style="@style/DialogInfoValue" />
+            </TableRow>
 
-                    <TextView android:text="最后状态" />
+            <TableRow style="@style/DialogInfoRow">
 
-                    <TextView
-                        android:id="@+id/txv_last_state"
-                        android:layout_marginLeft="10dp"
-                        android:textIsSelectable="true" />
-                </TableRow>
+                <TextView
+                    style="@style/DialogInfoLabel"
+                    android:text="初始状态" />
 
-                <TableRow android:layout_marginVertical="5dp">
+                <TextView
+                    android:id="@+id/txv_first_state"
+                    style="@style/DialogInfoValue" />
+            </TableRow>
 
-                    <TextView android:text="初始状态" />
+            <TableRow style="@style/DialogInfoRow">
 
-                    <TextView
-                        android:id="@+id/txv_first_state"
-                        android:layout_marginLeft="10dp"
-                        android:textIsSelectable="true" />
-                </TableRow>
+                <TextView
+                    style="@style/DialogInfoLabel"
+                    android:text="评论区源ID" />
 
-                <TableRow android:layout_marginVertical="5dp">
+                <TextView
+                    android:id="@+id/txv_source_id"
+                    style="@style/DialogInfoValue" />
+            </TableRow>
 
-                    <TextView android:text="评论区源ID" />
+            <TableRow style="@style/DialogInfoRow">
 
-                    <TextView
-                        android:id="@+id/txv_source_id"
-                        android:layout_marginLeft="10dp"
-                        android:textIsSelectable="true" />
+                <TextView
+                    style="@style/DialogInfoLabel"
+                    android:text="评论区oid" />
 
-                </TableRow>
+                <TextView
+                    android:id="@+id/txv_oid"
+                    style="@style/DialogInfoValue" />
+            </TableRow>
 
-                <TableRow android:layout_marginVertical="5dp">
+            <TableRow style="@style/DialogInfoRow">
 
-                    <TextView android:text="评论区oid" />
+                <TextView
+                    style="@style/DialogInfoLabel"
+                    android:text="评论区类型" />
 
-                    <TextView
-                        android:id="@+id/txv_oid"
-                        android:layout_width="0dp"
-                        android:layout_marginLeft="10dp"
-                        android:textIsSelectable="true" />
-                </TableRow>
+                <TextView
+                    android:id="@+id/txv_area_type"
+                    style="@style/DialogInfoValue" />
+            </TableRow>
 
-                <TableRow
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:layout_marginVertical="5dp">
+            <TableRow style="@style/DialogInfoRow">
 
-                    <TextView android:text="评论区类型" />
+                <TextView
+                    style="@style/DialogInfoLabel"
+                    android:text="uid" />
 
-                    <TextView
-                        android:id="@+id/txv_area_type"
-                        android:layout_marginLeft="10dp"
-                        android:textIsSelectable="true" />
-                </TableRow>
+                <TextView
+                    android:id="@+id/txv_uid"
+                    style="@style/DialogInfoValue" />
+            </TableRow>
 
-                <TableRow
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:layout_marginVertical="5dp">
+            <TableRow style="@style/DialogInfoRow">
 
-                    <TextView android:text="uid" />
+                <TextView
+                    style="@style/DialogInfoLabel"
+                    android:text="rpid" />
 
-                    <TextView
-                        android:id="@+id/txv_uid"
-                        android:layout_marginLeft="10dp"
-                        android:textIsSelectable="true" />
-                </TableRow>
+                <TextView
+                    android:id="@+id/txv_rpid"
+                    style="@style/DialogInfoValue" />
+            </TableRow>
 
-                <TableRow
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:layout_marginVertical="5dp">
+            <TableRow style="@style/DialogInfoRow">
 
-                    <TextView android:text="rpid" />
+                <TextView
+                    style="@style/DialogInfoLabel"
+                    android:text="parent" />
 
-                    <TextView
-                        android:id="@+id/txv_rpid"
-                        android:layout_marginLeft="10dp"
-                        android:textIsSelectable="true" />
-                </TableRow>
+                <TextView
+                    android:id="@+id/txv_parent"
+                    style="@style/DialogInfoValue" />
+            </TableRow>
 
-                <TableRow
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:layout_marginVertical="5dp">
+            <TableRow style="@style/DialogInfoRow">
 
-                    <TextView android:text="parent" />
+                <TextView
+                    style="@style/DialogInfoLabel"
+                    android:text="root" />
 
-                    <TextView
-                        android:id="@+id/txv_parent"
-                        android:layout_marginLeft="10dp"
-                        android:textIsSelectable="true" />
-                </TableRow>
+                <TextView
+                    android:id="@+id/txv_root"
+                    style="@style/DialogInfoValue" />
+            </TableRow>
 
-                <TableRow
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:layout_marginVertical="5dp">
+            <TableRow style="@style/DialogInfoRow">
 
-                    <TextView android:text="root" />
+                <TextView
+                    style="@style/DialogInfoLabel"
+                    android:text="检查日期" />
 
-                    <TextView
-                        android:id="@+id/txv_root"
-                        android:layout_marginLeft="10dp"
-                        android:textIsSelectable="true" />
-                </TableRow>
+                <TextView
+                    android:id="@+id/txv_check_date"
+                    style="@style/DialogInfoValue" />
+            </TableRow>
 
-                <TableRow android:layout_marginVertical="5dp">
+            <TableRow style="@style/DialogInfoRow">
 
-                    <TextView android:text="检查日期" />
+                <TextView
+                    style="@style/DialogInfoLabel"
+                    android:text="发送日期" />
 
-                    <TextView
-                        android:id="@+id/txv_check_date"
-                        android:layout_marginLeft="10dp"
-                        android:textIsSelectable="true" />
-                </TableRow>
+                <TextView
+                    android:id="@+id/txv_send_date"
+                    style="@style/DialogInfoValue" />
+            </TableRow>
 
-                <TableRow android:layout_marginVertical="5dp">
+            <TableRow style="@style/DialogInfoRow">
 
-                    <TextView android:text="发送日期" />
+                <TextView
+                    style="@style/DialogInfoLabel"
+                    android:text="评论区状况" />
 
-                    <TextView
-                        android:id="@+id/txv_send_date"
-                        android:layout_marginLeft="10dp"
-                        android:textIsSelectable="true" />
-                </TableRow>
+                <TextView
+                    android:id="@+id/txv_checked_area"
+                    style="@style/DialogInfoValue" />
+            </TableRow>
 
-                <TableRow
-                    android:layout_marginVertical="5dp">
-                    <TextView
-                        android:text="评论区状况"/>
-                    <TextView
-                        android:id="@+id/txv_checked_area"
-                        android:layout_marginLeft="10dp"
-                        android:textIsSelectable="true"
-                        />
-                </TableRow>
-                <TableRow
-                    android:layout_marginVertical="5dp">
-                    <TextView
-                        android:text="评论区申诉"/>
-                    <TextView
-                        android:id="@+id/txv_appeal_state"
-                        android:layout_marginLeft="10dp"
-                        android:textIsSelectable="true"
-                        />
-                </TableRow>
-            </TableLayout>
+            <TableRow style="@style/DialogInfoRow">
 
+                <TextView
+                    style="@style/DialogInfoLabel"
+                    android:text="评论区申诉" />
 
-
-        </LinearLayout>
-
+                <TextView
+                    android:id="@+id/txv_appeal_state"
+                    style="@style/DialogInfoValue" />
+            </TableRow>
+        </TableLayout>
+    </LinearLayout>
 </ScrollView>

@@ -2,6 +2,7 @@ package icu.freedomIntrovert.biliSendCommAntifraud.async.commentcheck;
 
 import android.app.Activity;
 import android.content.Context;
+import android.os.SystemClock;
 import android.widget.Toast;
 
 import androidx.annotation.Nullable;
@@ -23,15 +24,23 @@ public class ReviewCommentStatusTask extends CommentOperateTask<ReviewCommentSta
     EventHandler handler;
     Account specifyAccount;
     long interval;
-    boolean check = true;
+    /** 批量复查。只查一条时遇到风控直接报错，不暂停等待 */
+    private final boolean batch;
+    private boolean check = true;
+    private int lastStartedIndex = -1;
     public final Context context;
 
     public ReviewCommentStatusTask(Context context, HistoryComment[] historyComments, @Nullable Account account, EventHandler handle) {
-        this(context, historyComments, account, 0, handle);
+        this(context, historyComments, account, 0, false, handle);
     }
 
     public ReviewCommentStatusTask(Context context, HistoryComment[] historyComments, @Nullable Account account, long interval, EventHandler handle) {
+        this(context, historyComments, account, interval, true, handle);
+    }
+
+    private ReviewCommentStatusTask(Context context, HistoryComment[] historyComments, @Nullable Account account, long interval, boolean batch, EventHandler handle) {
         super(handle, context);
+        this.batch = batch;
         this.historyComments = historyComments;
         this.specifyAccount = account;
         this.interval = interval;
@@ -49,19 +58,37 @@ public class ReviewCommentStatusTask extends CommentOperateTask<ReviewCommentSta
             return;
         }
 
-        checkOne(historyComments[0], 0);
-
-        for (int i = 1; i < historyComments.length; i++) {
-            if (!check) {
-                return;
+        if (!batch) {
+            for (int i = 0; i < historyComments.length; i++) {
+                checkOne(historyComments[i], i);
             }
-            if (interval > 0) {
-                synchronized (this) {
-                    wait(interval);
-                }
-            }
-            checkOne(historyComments[i], i);
+            return;
         }
+        BatchRunner.run(historyComments.length, interval, index -> checkOne(historyComments[index], index),
+                this::waitUnlessCancelled, Clock.REAL, new BatchRunner.Listener() {
+                    @Override
+                    public void onPause(int index, int remainingSeconds) {
+                        handler.onRiskControlPause(index, remainingSeconds);
+                    }
+
+                    @Override
+                    public void onResume(int index) {
+                        handler.onRiskControlResume(index);
+                    }
+                });
+    }
+
+    /** @return false为等待期间被取消 */
+    private synchronized boolean waitUnlessCancelled(long ms) throws InterruptedException {
+        long end = SystemClock.elapsedRealtime() + ms;
+        while (check) {
+            long left = end - SystemClock.elapsedRealtime();
+            if (left <= 0) {
+                return true;
+            }
+            wait(left);
+        }
+        return false;
     }
 
     private boolean checkAccounts() throws IOException {
@@ -96,7 +123,11 @@ public class ReviewCommentStatusTask extends CommentOperateTask<ReviewCommentSta
         if (account == null) {
             account = accountManger.getAccount(historyComment.uid);
         }
-        handler.onStartCheck(historyComment, index);
+        //被风控拦截或断网后重试的还是同一条
+        if (index != lastStartedIndex) {
+            lastStartedIndex = index;
+            handler.onStartCheck(historyComment, index);
+        }
         if (historyComment.root != 0) {
             try {
                 HistoryComment checkedComment = commentManipulator.recheckReplyCommentState(historyComment, account);
@@ -124,8 +155,9 @@ public class ReviewCommentStatusTask extends CommentOperateTask<ReviewCommentSta
         handler.onCheckResult(historyComment, index);
     }
 
-    public void breakRun() {
+    public synchronized void breakRun() {
         check = false;
+        notifyAll();
     }
 
     public synchronized HistoryComment[] getResults() {
@@ -145,6 +177,13 @@ public class ReviewCommentStatusTask extends CommentOperateTask<ReviewCommentSta
         }
 
         ;
+
+        /** 批量复查时被风控拦截，每秒通知一次剩余时间 */
+        default void onRiskControlPause(int index, int remainingSeconds) {
+        }
+
+        default void onRiskControlResume(int index) {
+        }
 
         void onAreaDead(HistoryComment historyComment, int index);
 

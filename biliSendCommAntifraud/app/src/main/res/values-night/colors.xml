@@ -4,4 +4,24 @@
     <color name="dark_font">#FFFFFF</color>
     <color name="menu_icon">#BAB7A6</color>
     <color name="pink">#D34E7D</color>
+
+    <!-- 弹窗的 Material 3 配色，由 pink 按色调推算 -->
+    <color name="dialog_primary">#FFB1C5</color>
+    <color name="dialog_on_primary">#65002F</color>
+    <color name="dialog_primary_container">#8E0445</color>
+    <color name="dialog_on_primary_container">#FFD9E1</color>
+    <color name="dialog_secondary">#EABAC5</color>
+    <color name="dialog_on_secondary">#462730</color>
+    <color name="dialog_secondary_container">#5F3D46</color>
+    <color name="dialog_on_secondary_container">#FFD9E1</color>
+    <color name="dialog_surface">#161213</color>
+    <color name="dialog_on_surface">#EAE0E1</color>
+    <color name="dialog_on_surface_variant">#D4C2C5</color>
+    <color name="dialog_container_lowest">#110D0E</color>
+    <color name="dialog_container_low">#1F1A1B</color>
+    <color name="dialog_container">#231E1F</color>
+    <color name="dialog_container_high">#2E292A</color>
+    <color name="dialog_container_highest">#393334</color>
+    <color name="dialog_outline">#9D8D90</color>
+    <color name="dialog_outline_variant">#504446</color>
 </resources>

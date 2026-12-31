@@ -27,18 +27,19 @@ public class AreaMartialLawCheckTask extends CommentOperateTask<AreaMartialLawCh
         int waitTime = (int) config.getWaitTime();
         handler.onTestCommentSent(randomComment,waitTime);
         long testCommentRpid = commentAddResult.rpid;
-        for (int i = 0; i < waitTime; i+=10) {
-            Thread.sleep(10);
-            handler.onWaitProgress(i);
-        }
+        Clock.REAL.waitFor(waitTime, Clock.SMOOTH_TICK_MS, waited -> handler.onWaitProgress((int) waited), () -> false);
         handler.onStartCheck();
-        if (commentManipulator.findComment(commentAddResult.reply, account) != null) {
+        TestCommentJudge.Verdict verdict = judgeTestComment(commentArea, testCommentRpid, account, handler::onWaitPublish);
+        if (verdict == TestCommentJudge.Verdict.UNDETERMINED) {
             commentManipulator.deleteComment(commentArea, testCommentRpid, account);
-            statisticsDB.updateCheckedArea(comment.rpid, HistoryComment.CHECKED_NOT_MARTIAL_LAW);
+            handler.onUndetermined(isStopRequested());
+        } else if (verdict == TestCommentJudge.Verdict.VISIBLE) {
+            commentManipulator.deleteComment(commentArea, testCommentRpid, account);
+            updateCheckedArea(comment, HistoryComment.CHECKED_NOT_MARTIAL_LAW);
             handler.onAreaOk();
         } else {
             if (config.getRecordeHistoryIsEnable()) {
-                statisticsDB.updateCheckedArea(comment.rpid, HistoryComment.CHECKED_MARTIAL_LAW);
+                updateCheckedArea(comment, HistoryComment.CHECKED_MARTIAL_LAW);
                 statisticsDB.insertMartialLawCommentArea(commentManipulator.getMartialLawCommentArea(commentArea, testCommentRpid, account));
             }
             commentManipulator.deleteComment(commentArea, testCommentRpid, account);
@@ -50,6 +51,8 @@ public class AreaMartialLawCheckTask extends CommentOperateTask<AreaMartialLawCh
         void onTestCommentSent(String testComment, int maxProgress);
         void onWaitProgress(int progress);
         void onStartCheck();
+        void onWaitPublish(int waitedSeconds, int maxSeconds);
+        void onUndetermined(boolean stoppedByUser);
         void onAreaOk();
         void onMartialLaw();
     }

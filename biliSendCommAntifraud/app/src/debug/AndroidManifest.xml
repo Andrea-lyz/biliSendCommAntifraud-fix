@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- 以下只在debug包里 -->
+        <!-- 不发评论就能查看实时通知的各个阶段 -->
+        <receiver
+            android:name=".live.LiveUpdateProbeReceiver"
+            android:exported="false" />
+        <!-- 用不存在的评论走一遍自动检查的真实入口 -->
+        <activity
+            android:name=".live.LiveCheckProbeActivity"
+            android:exported="false"
+            android:theme="@style/transparent_activity" />
+        <service
+            android:name=".live.HandoverProbeService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+        <!-- 用模拟的任务测试应用内长任务的通知 -->
+        <activity
+            android:name=".workerdialog.TaskProbeActivity"
+            android:exported="false" />
+        <!-- 用示例数据查看弹窗样式 -->
+        <activity
+            android:name=".workerdialog.DialogProbeActivity"
+            android:exported="false" />
+        <!-- 测试系统会不会冻结挂着实时通知的前台服务 -->
+        <service
+            android:name=".live.FreezeProbeService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+        <activity
+            android:name=".live.FreezeProbeService$Launcher"
+            android:exported="false"
+            android:theme="@style/transparent_activity" />
+    </application>
+</manifest>

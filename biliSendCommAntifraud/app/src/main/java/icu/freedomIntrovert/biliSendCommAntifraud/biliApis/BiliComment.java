@@ -6,6 +6,13 @@ import com.alibaba.fastjson.annotation.JSONField;
 import java.util.List;
 
 public class BiliComment {
+    /** {@link #state} 的取值，仅自己账号获取时有意义，由实际日志归纳 */
+    public static final int STATE_NORMAL = 0;//也见过为0但仅自己可见的，不能单凭它判断为正常
+    /** 待公开，审核完后变为其他状态 */
+    public static final int STATE_UNDER_REVIEW = 11;
+    /** 仅自己可见 */
+    public static final int STATE_SHADOW_BAN = 17;
+
     public long rpid;
     public long oid;
     public int type;

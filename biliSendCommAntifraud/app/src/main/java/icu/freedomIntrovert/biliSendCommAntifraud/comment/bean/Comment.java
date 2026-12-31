@@ -45,6 +45,11 @@ public class Comment {
         return date.getTime();
     }
 
+    /** 已发布的时长，不用get前缀以免被JSON序列化 */
+    public long ageMs(){
+        return System.currentTimeMillis() - date.getTime();
+    }
+
     public String getFormatDateFor_yMd(){
         return getFormatDateFor_yMd(date);
     }

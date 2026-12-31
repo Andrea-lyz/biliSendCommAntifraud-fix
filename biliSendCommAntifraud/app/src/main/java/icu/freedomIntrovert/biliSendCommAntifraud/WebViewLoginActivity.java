@@ -3,7 +3,6 @@ package icu.freedomIntrovert.biliSendCommAntifraud;
 import static android.view.KeyEvent.KEYCODE_BACK;
 
 import android.annotation.SuppressLint;
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
@@ -54,9 +53,9 @@ public class WebViewLoginActivity extends AppCompatActivity {
                     Log.i("Cookies", "Url = " + url);
                     Log.i("Cookies", "Cookies = " + cookieStr);
                     if (cookieStr.contains("bili_jct=")){
-                        new AlertDialog.Builder(context).setTitle("获取到cookie!")
+                        DialogUtil.builder(context).setTitle("获取到cookie!")
                                 .setMessage(cookieStr)
-                                .setPositiveButton("选择此cookie", new DialogInterface.OnClickListener() {
+                                .setPositiveButton("使用", new DialogInterface.OnClickListener() {
                                     @Override
                                     public void onClick(DialogInterface dialog, int which) {
                                         Intent intent = new Intent();
@@ -65,8 +64,8 @@ public class WebViewLoginActivity extends AppCompatActivity {
                                         finish();
                                     }
                                 })
-                                .setNegativeButton("不使用该cookie",new VoidDialogInterfaceOnClickListener())
-                                .setNeutralButton("清除浏览器cookie", (dialog, which) -> {
+                                .setNegativeButton("不使用",new VoidDialogInterfaceOnClickListener())
+                                .setNeutralButton("清除cookie", (dialog, which) -> {
                                     cookieManager.removeAllCookies(value -> {
                                         
                                     });

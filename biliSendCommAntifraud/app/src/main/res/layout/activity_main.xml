@@ -505,6 +505,52 @@
                         app:layout_constraintStart_toEndOf="@+id/frameLayout2" />
 
                 </LinearLayout>
+                <androidx.constraintlayout.widget.ConstraintLayout
+                    android:id="@+id/cl_live_update"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:foreground="?selectableItemBackground">
+
+                    <FrameLayout
+                        android:id="@+id/frame_live_update"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        app:layout_constraintBottom_toBottomOf="parent"
+                        app:layout_constraintStart_toStartOf="parent"
+                        app:layout_constraintTop_toTopOf="parent">
+
+                        <ImageView
+                            android:layout_width="25dp"
+                            android:layout_height="25dp"
+                            android:layout_gravity="center"
+                            android:src="@drawable/ic_stat_comment_check"
+                            app:tint="@color/menu_icon" />
+                    </FrameLayout>
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:gravity="center_vertical"
+                        android:maxLines="2"
+                        android:text="用流体云（实时通知）显示检查进度"
+                        android:textColor="@color/dark_font"
+                        android:textSize="14sp"
+                        app:layout_constraintEnd_toStartOf="@+id/sw_live_update"
+                        app:layout_constraintStart_toEndOf="@+id/frame_live_update" />
+
+                    <androidx.appcompat.widget.SwitchCompat
+                        android:id="@+id/sw_live_update"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="15dp"
+                        android:focusable="true"
+                        app:layout_constraintBottom_toBottomOf="parent"
+                        app:layout_constraintEnd_toEndOf="parent"
+                        app:layout_constraintTop_toTopOf="parent" />
+                </androidx.constraintlayout.widget.ConstraintLayout>
+
                 <LinearLayout
                     android:id="@+id/ll_wait_time"
                     android:layout_width="match_parent"

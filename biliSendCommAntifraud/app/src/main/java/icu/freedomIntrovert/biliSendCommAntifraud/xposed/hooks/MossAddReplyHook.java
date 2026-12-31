@@ -10,6 +10,7 @@ import java.lang.reflect.Proxy;
 
 import icu.freedomIntrovert.biliSendCommAntifraud.ByXposedLaunchedActivity;
 import icu.freedomIntrovert.biliSendCommAntifraud.xposed.BaseHook;
+import icu.freedomIntrovert.biliSendCommAntifraud.xposed.HookConfig;
 import icu.freedomIntrovert.biliSendCommAntifraud.xposed.Reflect;
 import icu.freedomIntrovert.biliSendCommAntifraud.xposed.XB;
 
@@ -188,14 +189,10 @@ public final class MossAddReplyHook extends BaseHook {
         extras.putLong("root", root);
         extras.putLong("parent", parent);
         extras.putString("comment_text", text);
-        String sourceId = String.valueOf(oid);
-        if (type == 11 && activity != null) {
-            String dyn = PostCommentHook.getDynamic11ID(activity);
-            if (dyn != null) sourceId = dyn;
-        }
-        extras.putString("source_id", sourceId);
+        extras.putString("source_id", PostCommentHook.tryGetSourceId(activity, type, oid));
         extras.putLong("uid", uid);
         extras.putLong("ctime", ctime);
+        putClientCookies(extras, activity);
         XB.log("event=comment_captured kind=moss rpid=" + rpid + " oid=" + oid + " type=" + type);
         Utils.startActivity(activity != null ? activity : hostContext, extras);
     }
@@ -222,7 +219,7 @@ public final class MossAddReplyHook extends BaseHook {
         extras.putLong("oid", snap.oid);
         extras.putInt("type", snap.type);
         extras.putString("comment_text", snap.text);
-        extras.putString("source_id", sourceId(activity, snap.type, snap.oid));
+        extras.putString("source_id", PostCommentHook.tryGetSourceId(activity, snap.type, snap.oid));
         extras.putString("toast_message", error.getMessage());
         XB.log("event=comment_captured kind=kmoss_sensitive oid=" + snap.oid + " type=" + snap.type);
         Utils.startActivity(activity != null ? activity : hostContext, extras);
@@ -242,20 +239,23 @@ public final class MossAddReplyHook extends BaseHook {
         extras.putLong("root", snap.root);
         extras.putLong("parent", snap.parent);
         extras.putString("comment_text", snap.text);
-        extras.putString("source_id", sourceId(activity, snap.type, snap.oid));
+        extras.putString("source_id", PostCommentHook.tryGetSourceId(activity, snap.type, snap.oid));
+        extras.putString("pictures", snap.pictures);
         extras.putLong("uid", snap.uid);
         extras.putLong("ctime", snap.ctime);
+        putClientCookies(extras, activity);
         XB.log("event=comment_captured kind=kmoss rpid=" + snap.rpid + " oid=" + snap.oid + " type=" + snap.type);
         Utils.startActivity(activity != null ? activity : hostContext, extras);
     }
 
-    private static String sourceId(Activity activity, int type, long oid) {
-        String sourceId = String.valueOf(oid);
-        if (type == 11 && activity != null) {
-            String dyn = PostCommentHook.getDynamic11ID(activity);
-            if (dyn != null) sourceId = dyn;
-        }
-        return sourceId;
+    private void putClientCookies(Bundle extras, Activity activity) {
+        if (!HookConfig.useClientCookie()) return;
+        Context context = activity != null ? activity : hostContext;
+        if (context == null) return;
+        String pkg = context.getPackageName();
+        String webView = "/data/data/" + pkg + "/app_webview_" + pkg;
+        extras.putStringArrayList("cookies", PostCommentHook.collectCookies(context, new String[]{
+                webView + "/Default/Cookies", webView + "_web/Default/Cookies"}));
     }
 
     private static boolean hasOnNext(Class<?> type) {

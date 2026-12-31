@@ -49,6 +49,94 @@
 
     </style>
 
+    <!-- 全透明，看不出打开过 -->
+    <style name="transparent_activity" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowDisablePreview">true</item>
+        <item name="colorAccent">@color/pink</item>
+    </style>
+
+    <!-- 从屏幕底部弹出的面板 -->
+    <style name="transparent_activity.BottomPanel">
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:backgroundDimAmount">0.45</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@color/dialog_container_low</item>
+    </style>
+
+    <!-- 弹窗和检查结果面板的 Material 3 主题，页面本身不用。由 DialogUtil 套用 -->
+    <style name="Theme.Dialogs" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/dialog_primary</item>
+        <item name="colorOnPrimary">@color/dialog_on_primary</item>
+        <item name="colorPrimaryContainer">@color/dialog_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/dialog_on_primary_container</item>
+        <item name="colorSecondary">@color/dialog_secondary</item>
+        <item name="colorOnSecondary">@color/dialog_on_secondary</item>
+        <item name="colorSecondaryContainer">@color/dialog_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/dialog_on_secondary_container</item>
+        <item name="colorSurface">@color/dialog_surface</item>
+        <item name="colorOnSurface">@color/dialog_on_surface</item>
+        <item name="colorOnSurfaceVariant">@color/dialog_on_surface_variant</item>
+        <item name="colorSurfaceContainerLowest">@color/dialog_container_lowest</item>
+        <item name="colorSurfaceContainerLow">@color/dialog_container_low</item>
+        <item name="colorSurfaceContainer">@color/dialog_container</item>
+        <item name="colorSurfaceContainerHigh">@color/dialog_container_high</item>
+        <item name="colorSurfaceContainerHighest">@color/dialog_container_highest</item>
+        <item name="colorOutline">@color/dialog_outline</item>
+        <item name="colorOutlineVariant">@color/dialog_outline_variant</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.Dialogs</item>
+    </style>
+
+    <style name="ThemeOverlay.Dialogs" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="colorControlActivated">?attr/colorPrimary</item>
+        <item name="materialAlertDialogTitleIconStyle">@style/DialogIcon</item>
+    </style>
+
+    <!-- 图标本身是黑色的，深色模式下看不清 -->
+    <style name="DialogIcon" parent="MaterialAlertDialog.Material3.Title.Icon">
+        <item name="tint">?attr/colorPrimary</item>
+    </style>
+
+    <!-- 弹窗里的自定义内容：和标题、按钮左右对齐 -->
+    <style name="DialogForm">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:paddingHorizontal">24dp</item>
+        <item name="android:paddingTop">16dp</item>
+    </style>
+
+    <style name="DialogInput" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginBottom">8dp</item>
+    </style>
+
+    <style name="DialogDropdown" parent="Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginBottom">8dp</item>
+    </style>
+
+    <!-- 弹窗里的详情表格 -->
+    <style name="DialogInfoRow">
+        <item name="android:layout_marginVertical">5dp</item>
+    </style>
+
+    <style name="DialogInfoLabel">
+        <item name="android:textAppearance">?attr/textAppearanceBodyMedium</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+    </style>
+
+    <style name="DialogInfoValue">
+        <item name="android:layout_marginStart">16dp</item>
+        <item name="android:textAppearance">?attr/textAppearanceBodyMedium</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="android:textIsSelectable">true</item>
+    </style>
+
     <style name="Theme.Toolbar" parent="ThemeOverlay.AppCompat.Dark.ActionBar">
         <item name="colorControlNormal">#ffffff</item>
     </style>

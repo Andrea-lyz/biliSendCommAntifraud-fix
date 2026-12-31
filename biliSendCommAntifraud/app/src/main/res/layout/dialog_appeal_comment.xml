@@ -1,49 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical">
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:layout_marginTop="20dp"
-        android:layout_marginLeft="20dp"
-        android:layout_marginRight="20dp"
-        android:orientation="vertical">
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="所在稿件BV号或位置链接"
-            android:textColor="@color/black"
-            android:textSize="15sp"/>
+    android:layout_height="wrap_content">
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content">
-            <EditText
+    <LinearLayout
+        style="@style/DialogForm">
+
+        <com.google.android.material.textfield.TextInputLayout
+            style="@style/DialogInput"
+            android:hint="所在稿件BV号或位置链接">
+
+            <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/edt_appeal_area_location"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:layout_marginBottom="10dp"/>
-        </LinearLayout>
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="申诉理由"
-            android:textColor="@color/black"
-            android:textSize="15sp"/>
+                android:inputType="textMultiLine|textUri"
+                android:maxLines="3" />
+        </com.google.android.material.textfield.TextInputLayout>
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content">
-            <EditText
+        <com.google.android.material.textfield.TextInputLayout
+            style="@style/DialogInput"
+            android:hint="申诉理由"
+            app:counterEnabled="true"
+            app:counterMaxLength="99"
+            app:helperText="10～99个字">
+
+            <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/edt_reason"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:layout_marginBottom="10dp"/>
-        </LinearLayout>
+                android:inputType="textMultiLine"
+                android:maxLines="6" />
+        </com.google.android.material.textfield.TextInputLayout>
     </LinearLayout>
-
-</LinearLayout>
+</ScrollView>

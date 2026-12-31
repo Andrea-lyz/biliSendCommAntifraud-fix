@@ -41,6 +41,9 @@ public class RandomComments {
         Random random = new Random();
         LinkedList<String> noUsedCommentList = usedTestCommentMap.get(area);
         assert noUsedCommentList != null;
+        if (noUsedCommentList.isEmpty()) {
+            throw new IllegalStateException("随机测试评论在此评论区已全部用过，重复发送会影响结果，请到设置里更换随机测试评论池");
+        }
         int randomNum = random.nextInt(noUsedCommentList.size());
         String randomComment = noUsedCommentList.get(randomNum);
         noUsedCommentList.remove(randomNum);
@@ -56,6 +59,7 @@ public class RandomComments {
         this.sourceRandomComments = sourceRandomComments;
         config.setRandomComments(sourceRandomComments);
         this.randomComments = sourceRandomComments.split("\\n");
+        usedTestCommentMap.clear();
     }
 
 }

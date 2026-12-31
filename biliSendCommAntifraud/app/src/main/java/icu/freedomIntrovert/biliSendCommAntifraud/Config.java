@@ -207,6 +207,15 @@ public class Config {
         sp.edit().putBoolean("use_client_cookie",enable).apply();
     }
 
+    /** 自动检查评论时用流体云（实时通知）显示进度，而不是弹窗 */
+    public boolean getLiveUpdateEnable(){
+        return sp.getBoolean("live_update_enable", true);
+    }
+
+    public void setLiveUpdateEnable(boolean enable){
+        sp.edit().putBoolean("live_update_enable",enable).apply();
+    }
+
     public boolean getEnablePostPictureHook() {
         return sp.getBoolean("post_picture_hook", true);
     }
@@ -222,12 +231,23 @@ public class Config {
         sp.edit().putBoolean("fuck_fold_pictures_hook",enable).apply();
     }
 
+    /** 批量复查每条评论的间隔，太短会被B站风控拦截（-352） */
+    public static final long DEFAULT_BATCH_CHECK_INTERVAL = 3_000;
+
     public long getBatchCheckInterval(){
-        return sp.getLong("batch_check_interval",0);
+        if (sp.contains("batch_check_interval_ms")) {
+            return sp.getLong("batch_check_interval_ms", DEFAULT_BATCH_CHECK_INTERVAL);
+        }
+        return batchIntervalFromLegacy(sp.getLong("batch_check_interval", 0));
+    }
+
+    /** 旧版默认是0，并且每次批量复查都会保存，所以旧的0不代表用户特意设置 */
+    static long batchIntervalFromLegacy(long saved) {
+        return saved > 0 ? saved : DEFAULT_BATCH_CHECK_INTERVAL;
     }
 
     public void setBatchCheckInterval(long interval){
-        sp.edit().putLong("batch_check_interval",interval).apply();
+        sp.edit().putLong("batch_check_interval_ms",interval).apply();
     }
 
     public int getLastCommentLocatorMode(){
