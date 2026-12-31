@@ -5,6 +5,11 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "发布到 Release（取消勾选则只构建并核对签名）"
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -19,6 +24,9 @@ jobs:
     defaults:
       run:
         working-directory: biliSendCommAntifraud
+    env:
+      # 发布包签名证书的 SHA-256。换了签名就不能覆盖安装，所以不一致时停止发布
+      SIGNING_CERT_SHA256: 5a6fd43fc11b4c70ff12b6f82a7261c2ed9c4945692b3d818ca50bc64c8dd869
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -37,8 +45,33 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
 
+      # 没有这个文件时，Android 插件会临时生成一个签名，每次构建都不同
+      - name: Restore signing key
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DEBUG_KEYSTORE_BASE64" ]; then
+            echo "::error::缺少 DEBUG_KEYSTORE_BASE64，无法使用固定签名"
+            exit 1
+          fi
+          mkdir -p "$HOME/.android"
+          printf '%s' "$DEBUG_KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/debug.keystore"
+
       - name: Test and assemble Release
         run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleRelease
+
+      - name: Verify signature
+        run: |
+          set -euo pipefail
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          CERTS=$("$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk)
+          ACTUAL=$(printf '%s\n' "$CERTS" | sed -n 's/.*certificate SHA-256 digest: //p' | sort -u)
+          if [ "$ACTUAL" != "$SIGNING_CERT_SHA256" ]; then
+            echo "::error::签名证书不一致：$ACTUAL"
+            exit 1
+          fi
+          echo "签名证书一致：$ACTUAL"
 
       - name: Read version
         id: meta
@@ -68,6 +101,7 @@ jobs:
           sha256sum "$DEST" | tee "$DEST.sha256"
 
       - name: Publish GitHub Release
+        if: github.event_name == 'push' || inputs.publish
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', steps.meta.outputs.version_name) }}
@@ -78,9 +112,9 @@ jobs:
             ${{ steps.artifact.outputs.path }}
             ${{ steps.artifact.outputs.path }}.sha256
           body: |
-            正式构建（R8 minify）使用 Android 默认 debug 签名（`androiddebugkey`），不是原作者发布密钥。
+            正式构建（R8 minify）使用本仓库固定的 debug 签名，不是原作者发布密钥。
 
             - versionName: `${{ steps.meta.outputs.version_name }}`
             - versionCode: `${{ steps.meta.outputs.version_code }}`
-            - 可覆盖本仓库 CI / 本地默认签名包
-            - 不能覆盖 Play 或原作者正式签名包
+            - 可覆盖安装本仓库 6.4.6 及以后的版本
+            - 签名与 6.3.5-in641-dev 和原作者的版本不同，从它们升级需要先导出历史记录再卸载
