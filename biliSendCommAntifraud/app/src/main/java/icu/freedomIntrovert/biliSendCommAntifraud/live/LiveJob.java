@@ -1,10 +1,12 @@
 package icu.freedomIntrovert.biliSendCommAntifraud.live;
 
+import android.app.ActivityManager;
 import android.app.Notification;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.widget.Toast;
 
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
@@ -146,6 +148,16 @@ public abstract class LiveJob {
         }
     }
 
+    /** 模块在前台时，系统会隐藏它的流体云，结论又可能一会就消失，所以要另外提示 */
+    protected final void toastIfInForeground(String conclusion) {
+        ActivityManager.RunningAppProcessInfo process = new ActivityManager.RunningAppProcessInfo();
+        ActivityManager.getMyMemoryState(process);
+        //只有前台服务时是IMPORTANCE_FOREGROUND_SERVICE
+        if (process.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND) {
+            Toast.makeText(context, conclusion, Toast.LENGTH_LONG).show();
+        }
+    }
+
     /** @param comment 没有得出评论状态时为null */
     protected final void finish(CheckReport report, @Nullable HistoryComment comment, String text, Alert alert) {
         if (finished) {
@@ -169,6 +181,7 @@ public abstract class LiveJob {
         if (!live || keptId != resultId) {
             manager.notify(keptId, notifier.plainResult(update, open));
         }
+        toastIfInForeground(report.brief());
         onResultPosted(resultId, keptId);
         if (host != null) {
             host.onFinished(this);

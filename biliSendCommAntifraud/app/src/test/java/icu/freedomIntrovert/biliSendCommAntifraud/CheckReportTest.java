@@ -75,6 +75,15 @@ public class CheckReportTest {
         assertEquals("监控已停止：网络错误", stopped.title);
     }
 
+    /** Shown without any context, so a failure must not look like the state of the comment. */
+    @Test public void briefMakesSenseOnItsOwn() {
+        assertEquals("评论正常显示", report(HistoryComment.STATE_NORMAL, 0).brief());
+        assertEquals("评论仅自己可见", report(HistoryComment.STATE_SHADOW_BAN, 0).brief());
+        assertEquals("检查失败：网络错误", CheckReport.error(new IOException("timeout")).brief());
+        assertEquals("检查失败：未找到账号", CheckReport.accountNotFound(1).brief());
+        assertEquals("监控已停止：网络错误", CheckReport.monitorStopped(CheckReport.error(new IOException())).brief());
+    }
+
     @Test public void failuresAreClassifiedAndFitTheCapsule() {
         assertEquals("网络错误", CheckReport.error(new IOException("timeout")).title);
         assertEquals("发生错误", CheckReport.error(new IllegalStateException()).title);

@@ -106,6 +106,7 @@ public final class LiveCommentCheck extends LiveJob implements CommentCheckTask.
         Log.i("BiliAntifraud", "event=check_finished mode=live rpid=" + rpid + " state=" + historyComment.lastState);
         if (host.continueMonitoring(this, historyComment)) {
             handOver();
+            toastIfInForeground("评论还没公开，已开始监控");
             return;
         }
         boolean monitoring = RecheckPolicy.isPending(historyComment) && host.isMonitoring(rpid);

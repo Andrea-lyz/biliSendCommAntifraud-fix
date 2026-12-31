@@ -43,6 +43,12 @@ public final class CheckReport {
         this.action = action;
     }
 
+    /** 一句话的结论，单独显示也能看懂 */
+    public String brief() {
+        //检查失败时，标题只写了原因
+        return action == Action.PENDING_LIST ? shortText + "：" + title : title;
+    }
+
     /** @param monitoring 评论还没公开时，是否已自动转为后台监控 */
     public static CheckReport of(HistoryComment comment, boolean monitoring) {
         String text = "评论“" + CommentUtil.omitComment(comment.comment, 100) + "”";
