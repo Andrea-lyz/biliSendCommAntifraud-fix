@@ -60,6 +60,8 @@ jobs:
           fi
           mkdir -p "$HOME/.android"
           printf '%s' "$DEBUG_KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/debug.keystore"
+          # GitHub 的构建机设置了 XDG_CONFIG_HOME，不指定的话会去 ~/.config/.android 找
+          echo "ANDROID_USER_HOME=$HOME/.android" >> "$GITHUB_ENV"
 
       - name: Test and assemble Release
         run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleRelease
